@@ -24,6 +24,16 @@ collections:
     output: true
     sort_by: order
     permalink: /:collection/:name/
+# Not published. The first five are Jekyll's own defaults, which a list here can replace
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor
+  - .sass-cache
+  - hidden
+  - assets/models/car/scene.gltf # the page loads scene_packed.glb, made from these by tools/pack_car.mjs
+  - assets/models/car/scene.bin
 paginate: 25
 paginate_path: '/page:num/'
 defaults:
