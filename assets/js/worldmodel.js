@@ -40,16 +40,38 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Create Sphere
   const geometry = new THREE.SphereGeometry(1.3, 64, 64)
-  const material = new THREE.MeshStandardMaterial()
-  const sphere = new THREE.Mesh(geometry, material)
+  const sphere = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial())
   scene.add(sphere)
-  
+
+  // The maps are flat 2:1 drawings. Wrapped straight onto the sphere, their top and
+  // bottom rows get squeezed into a point and the poles turn into spokes. So each map
+  // is first copied onto the six faces of a cube, which has no poles, and the planet
+  // looks its colour up by direction from the centre. Places stay where they were.
+  const cubeMap = new THREE.WebGLCubeRenderTarget(1024)
+  cubeMap.texture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+
+  const planetMaterial = new THREE.MeshStandardMaterial()
+  planetMaterial.onBeforeCompile = function (shader) {
+    shader.uniforms.planetMap = { value: cubeMap.texture }
+    shader.vertexShader = 'varying vec3 vPlanetDir;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n  vPlanetDir = vec3(position.xy, -position.z);'
+    )
+    shader.fragmentShader = 'uniform samplerCube planetMap;\nvarying vec3 vPlanetDir;\n' + shader.fragmentShader.replace(
+      // the -0.5 keeps small lettering crisp
+      '#include <map_fragment>',
+      'diffuseColor *= textureCube(planetMap, vPlanetDir, -0.5);'
+    )
+  }
+
   // Load Initial Texture
   const textureLoader = new THREE.TextureLoader()
   function updateTexture(texturePath) {
     textureLoader.load(texturePath, function (newTexture) {
-        sphere.material.map = newTexture;
-        sphere.material.needsUpdate = true;
+        newTexture.wrapS = THREE.RepeatWrapping // left and right edges blend into each other
+        cubeMap.fromEquirectangularTexture(renderer, newTexture)
+        newTexture.dispose()
+        sphere.material = planetMaterial
         console.log(`✅ Loaded texture: ${texturePath}`);
     }, undefined, function (error) {
         console.error("❌ Texture loading error:", error);
@@ -74,13 +96,20 @@ document.addEventListener('DOMContentLoaded', function () {
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true // Smooth movement
 
+  // The view angle is measured top to bottom, so a narrow screen would cut off the
+  // globe's sides. Widen it there until the whole globe fits.
+  function fitGlobe () {
+    camera.aspect = container.clientWidth / container.clientHeight
+    const squeeze = Math.min(1, camera.aspect / 0.9)
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(75 / 2)) / squeeze))
+    camera.updateProjectionMatrix()
+  }
+  fitGlobe()
+
   // Resize Handler
   window.addEventListener('resize', () => {
-    const width = container.clientWidth
-    const height = container.clientHeight
-    camera.aspect = width / height
-    camera.updateProjectionMatrix()
-    renderer.setSize(width, height)
+    fitGlobe()
+    renderer.setSize(container.clientWidth, container.clientHeight)
   })
 
   // Animation Loop
