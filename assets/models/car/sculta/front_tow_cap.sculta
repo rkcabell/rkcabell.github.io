@@ -1,0 +1,31 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth — Front Tow Eye Cap (red plastic, debossed triangle)
+# Location: Owner's Manual p. 227 (PDF p. 229), "Front Bumper Cap Location":
+#   driver-side (+X) lower outboard corner of the upper honeycomb grille.
+# Centre, diameter & tilt fitted to scene.gltf radiator_front_part02 (grille bars).
+# Coordinate system: Sculta Z-up, -Y = front nose, +X = driver/left, Z = 0 ground
+# Built face-up: local +Z = outward, local +Y = up, local Z=0 = grille bar face
+# ==============================================================================
+
+def m_cap_red(g)  = g | mat("tow_cap_red",  color=(0.78, 0.030, 0.035),   metallic=0.0, roughness=0.42)
+def m_boss_blk(g) = g | mat("tow_cap_boss", color=(0.030, 0.031, 0.034), metallic=0.0, roughness=0.75)
+
+# Lean back 13.6 deg, yaw 12.6 deg outboard, then seat in the grille
+def seat(g) = g | rot(76.4, 0, 0) | rot(0, 0, 12.6) | move(0.412, -1.9325, 0.477)
+
+# 70 mm disc: rounded rim, shallow ring groove (visible in the manual's inset), flat centre
+_disc = revolve([
+  (0.0000, -0.0060), (0.0335, -0.0060), (0.0350, -0.0045), (0.0350, 0.0036),
+  (0.0345,  0.0048), (0.0333,  0.0055), (0.0262,  0.0058), (0.0255, 0.0046),
+  (0.0243,  0.0046), (0.0236,  0.0062), (0.0000,  0.0062)
+], segs=72)
+
+# Rounded equilateral triangle, point up; walls drafted, 2.2 mm deep
+def tri(c, r) = [(c * cos((90 + 120 * (i // 7)) * pi / 180) + r * cos((30 + 120 * (i // 7) + 20 * (i % 7)) * pi / 180),
+                  c * sin((90 + 120 * (i // 7)) * pi / 180) + r * sin((30 + 120 * (i // 7) + 20 * (i % 7)) * pi / 180)) for i in range(21)]
+_deboss = loft([(0.0040, tri(0.0150, 0.0016)), (0.0072, tri(0.0150, 0.0026))])
+
+tow_cap_front = m_cap_red(seat(_disc | cut(_deboss) | smooth(angle=30))) | group("exterior/tow_cap_front")
+
+# Black socket joining the cap to the blanked-off panel behind the grille
+tow_cap_boss = m_boss_blk(seat(cyl(0.0290, 0.0430, segs=48, at=(0, 0, -0.0275)))) | group("exterior/tow_cap_front")

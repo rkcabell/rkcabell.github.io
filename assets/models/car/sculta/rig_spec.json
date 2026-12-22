@@ -1,0 +1,47 @@
+{
+  "vehicle": "2017 Fiat 124 Spider Abarth",
+  "base_exterior_model": "assets/models/car/scene.gltf",
+  "coordinate_convention": {
+    "threejs": "Y-up, +Z front, +X left/driver, ground Y=0.000",
+    "sculta": "Z-up, -Y front, +X left/driver, ground Z=0.000 (glTF export maps Sculta (x,y,z) -> Three.js (x,z,-y))",
+    "scene_gltf_offset": { "x": 0.0, "y": 0.679, "z": -0.556 }
+  },
+  "overall_dimensions_m": {
+    "length": 4.043,
+    "body_width": 1.744,
+    "mirror_width": 1.957,
+    "height": 1.354,
+    "wheelbase": 2.315,
+    "tire_radius": 0.308
+  },
+  "hinge_pivots_threejs": {
+    "hood": { "pos": [0.0, 0.870, 0.400], "axis": "x", "open_deg": -50, "meshes": ["body_bonnet_front_carpaint_0"] },
+    "door_left": { "pos": [0.820, 0.560, 0.450], "axis": "y", "open_deg": 55, "split_side": "+x" },
+    "door_right": { "pos": [-0.820, 0.560, 0.450], "axis": "y", "open_deg": -55, "split_side": "-x" },
+    "trunk": { "pos": [0.0, 0.905, -1.210], "axis": "x", "open_deg": 55, "meshes": ["body_bonnet_rear_part01_carpaint_0", "body_bonnet_rear_part02_carpaint_0", "logo_124_spider_chrome_0", "logo_FIAT_rear_part01_chrome_0", "logo_FIAT_rear_part02_chrome_0", "logo_FIAT_rear_part03_chrome_0", "logo_FIAT_rear_part04_red_0", "logo_FIAT_rear_part05_clearglass_0", "stoplight_rear_LED_clearglass_0", "stoplight_rear_part01_chrome_0", "stoplight_rear_part02_clearglass_0", "stoplight_rear_part03_redglass_0"] }
+  },
+  "wheel_hubs_threejs": {
+    "fl": [0.755, 0.308, 1.195],
+    "fr": [-0.755, 0.308, 1.195],
+    "rl": [0.755, 0.308, -1.120],
+    "rr": [-0.755, 0.308, -1.120]
+  },
+  "sculta_cad_cavities_sculta_zup": {
+    "engine_bay": {
+      "x": [-0.54, 0.54],
+      "y": [-1.74, -0.58],
+      "z": [0.21, 0.78],
+      "notes": "Front nose = -Y (-1.74), Firewall = -Y (-0.58). Completely hollow between undertray Z=0.20 and hood Z=0.72..0.87."
+    },
+    "trunk_bay": {
+      "x": [-0.50, 0.50],
+      "y": [1.26, 1.84],
+      "z": [0.39, 0.82],
+      "notes": "Completely hollow between muffler/undertray Z=0.37 and trunk lid Z=0.80..0.92."
+    },
+    "front_suspension_left": { "x": [0.36, 0.73], "y": [-1.35, -1.04], "z": [0.16, 0.64] },
+    "front_suspension_right": { "x": [-0.73, -0.36], "y": [-1.35, -1.04], "z": [0.16, 0.64] },
+    "rear_suspension_left": { "x": [0.36, 0.73], "y": [0.96, 1.28], "z": [0.16, 0.62] },
+    "rear_suspension_right": { "x": [-0.73, -0.36], "y": [0.96, 1.28], "z": [0.16, 0.62] }
+  }
+}

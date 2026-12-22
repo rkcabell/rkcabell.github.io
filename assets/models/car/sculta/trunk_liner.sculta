@@ -1,0 +1,77 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth — Trunk Lid Inner Carpet Liner, Striker &
+# Glow-in-the-Dark US Emergency Trunk Release Pull Handle
+# Sampled directly from scene.gltf body_bonnet_rear_part01 & part02 underside
+# Coordinate system: Sculta Z-up, -Y = front, +Y = rear, +X = driver/left, Z = 0 ground
+# Attached to trunkPivot in Three.js so it opens/closes in lockstep with the lid
+# ==============================================================================
+
+def m_felt_main(g)   = g | mat("trunk_felt",     color=(0.240, 0.246, 0.262), metallic=0.02, roughness=0.94)
+def m_felt_rib(g)    = g | mat("trunk_felt_rib", color=(0.175, 0.180, 0.195), metallic=0.01, roughness=0.96)
+def m_clip_nylon(g)  = g | mat("trunk_lid_clip", color=(0.175, 0.182, 0.195), metallic=0.05, roughness=0.42)
+def m_bezel_abs(g)   = g | mat("trunk_lid_abs",  color=(0.065, 0.068, 0.074), metallic=0.04, roughness=0.58)
+def m_striker(g)     = g | mat("trunk_striker",  color=(0.82, 0.84, 0.86),    metallic=0.92, roughness=0.20)
+def m_glow_grn(g)    = g | mat("trunk_glow_lid", color=(0.76, 0.98, 0.50),    metallic=0.02, roughness=0.34)
+def m_tether(g)      = g | mat("trunk_tether",   color=(0.14, 0.15, 0.16),    metallic=0.04, roughness=0.72)
+
+# ==============================================================================
+# 1. CURVED MOLDED BLACK CARPET TRUNK LID LINER (follows exact lid underside)
+#    6x7 sampled grid offset 18mm below outer trunk lid skin, thickness 8mm
+# ==============================================================================
+_lid_liner_grid = [
+  [(-0.4700, 1.3400, 0.8872), (-0.3133, 1.3400, 0.8990), (-0.1567, 1.3400, 0.9076), (0.0000, 1.3400, 0.9079), (0.1567, 1.3400, 0.9076), (0.3133, 1.3400, 0.8990), (0.4700, 1.3400, 0.8872)],
+  [(-0.4800, 1.4200, 0.8786), (-0.3200, 1.4200, 0.8907), (-0.1600, 1.4200, 0.9001), (0.0000, 1.4200, 0.9043), (0.1600, 1.4200, 0.9001), (0.3200, 1.4200, 0.8907), (0.4800, 1.4200, 0.8786)],
+  [(-0.4700, 1.5000, 0.8718), (-0.3133, 1.5000, 0.8835), (-0.1567, 1.5000, 0.8931), (0.0000, 1.5000, 0.8978), (0.1567, 1.5000, 0.8931), (0.3133, 1.5000, 0.8836), (0.4700, 1.5000, 0.8718)],
+  [(-0.4600, 1.5800, 0.8650), (-0.3067, 1.5800, 0.8770), (-0.1533, 1.5800, 0.8868), (0.0000, 1.5800, 0.8916), (0.1533, 1.5800, 0.8868), (0.3067, 1.5800, 0.8770), (0.4600, 1.5800, 0.8650)],
+  [(-0.4400, 1.6600, 0.8593), (-0.2933, 1.6600, 0.8715), (-0.1467, 1.6600, 0.8811), (0.0000, 1.6600, 0.8857), (0.1467, 1.6600, 0.8811), (0.2933, 1.6600, 0.8715), (0.4400, 1.6600, 0.8593)],
+  [(-0.4000, 1.7400, 0.8560), (-0.2667, 1.7400, 0.8674), (-0.1333, 1.7400, 0.8760), (0.0000, 1.7400, 0.8799), (0.1333, 1.7400, 0.8760), (0.2667, 1.7400, 0.8674), (0.4000, 1.7400, 0.8560)]
+]
+tl_liner_pad = m_felt_main(sheet(_lid_liner_grid, t=0.008)) | group("trunk/lid_liner")
+
+# Sculpted acoustic relief center panel & twin stiffening ribs
+_lid_center = [
+  [(-0.210, 1.410, 0.891), (0.000, 1.410, 0.899), (0.210, 1.410, 0.891)],
+  [(-0.220, 1.550, 0.878), (0.000, 1.550, 0.887), (0.220, 1.550, 0.878)],
+  [(-0.180, 1.685, 0.867), (0.000, 1.685, 0.876), (0.180, 1.685, 0.867)]
+]
+tl_center_relief = m_felt_rib(sheet(_lid_center, t=0.006)) | group("trunk/lid_liner")
+tl_side_ribs = m_felt_rib([
+  tube([(-0.34, 1.42, 0.883), (-0.33, 1.56, 0.869), (-0.30, 1.69, 0.862)], r=0.006, segs=10),
+  tube([( 0.34, 1.42, 0.883), ( 0.33, 1.56, 0.869), ( 0.30, 1.69, 0.862)], r=0.006, segs=10)
+]) | group("trunk/lid_liner")
+
+# Curved inner rear fascia trim pad bridged to main liner (tucked inside body_bonnet_rear_part02)
+_rear_apron_grid = [
+  [(-0.400, 1.740, 0.856), (-0.2667, 1.740, 0.867), (-0.1333, 1.740, 0.876), (0.000, 1.740, 0.880), (0.1333, 1.740, 0.876), (0.2667, 1.740, 0.867), (0.400, 1.740, 0.856)],
+  [(-0.370, 1.848, 0.840), (-0.240, 1.862, 0.846), (-0.120, 1.874, 0.852), (0.000, 1.878, 0.854), (0.120, 1.874, 0.852), (0.240, 1.862, 0.846), (0.370, 1.848, 0.840)],
+  [(-0.350, 1.856, 0.794), (-0.230, 1.872, 0.794), (-0.115, 1.882, 0.794), (0.000, 1.886, 0.794), (0.115, 1.882, 0.794), (0.230, 1.872, 0.794), (0.350, 1.856, 0.794)]
+]
+tl_rear_fascia_pad = m_felt_rib(sheet(_rear_apron_grid, t=0.007)) | group("trunk/lid_liner")
+
+# 8 OEM nylon push-pin retainer clips around liner perimeter (offset down onto visible underside)
+_clip_pts = [
+  (-0.32, 1.38, 0.884), (0.00, 1.37, 0.895), (0.32, 1.38, 0.884),
+  (-0.42, 1.54, 0.859), (0.42, 1.54, 0.859),
+  (-0.32, 1.71, 0.852), (0.00, 1.72, 0.867), (0.32, 1.71, 0.852)
+]
+tl_clips = m_clip_nylon([cyl(0.013, 0.007, segs=14) | rot(-5, 0, 0) | move(x, y, z) for (x, y, z) in _clip_pts]) | group("trunk/lid_liner")
+
+# Recessed inner trunk-lid pull-shut grab handle cup (right of center, visible on underside)
+tl_grab_cup  = m_bezel_abs(box(0.092, 0.044, 0.016) | bevel("all", 0.004, segs=1) | rot(-4, 0, 0) | move(0.165, 1.665, 0.865)) | group("trunk/lid_liner")
+tl_grab_slot = m_felt_main(box(0.064, 0.020, 0.012) | rot(-4, 0, 0) | move(0.165, 1.665, 0.859)) | group("trunk/lid_liner")
+
+# Chrome U-shaped trunk latch striker plate & loop bolted solidly to rear apron
+tl_striker_plate = m_striker(box(0.072, 0.036, 0.008) | rot(8, 0, 0) | move(0.0, 1.856, 0.848)) | group("trunk/lid_liner")
+tl_striker_loop  = m_striker(tube([(-0.018, 1.842, 0.846), (-0.016, 1.842, 0.806), (0.016, 1.842, 0.806), (0.018, 1.842, 0.846)], r=0.0042, segs=10)) | group("trunk/lid_liner")
+
+# ==============================================================================
+# 2. GLOW-IN-THE-DARK US INTERNAL EMERGENCY TRUNK RELEASE PULL HANDLE
+#    Mounted prominently on the inner trunk lid trim so it shows clearly open!
+# ==============================================================================
+er_bezel  = m_bezel_abs(box(0.096, 0.056, 0.016) | bevel("all", 0.005, segs=1) | rot(-4, 0, 0) | move(-0.155, 1.665, 0.864)) | group("trunk/emergency_release")
+er_tether = m_tether(tube([(-0.155, 1.662, 0.858), (-0.155, 1.676, 0.834)], r=0.0032, segs=8)) | group("trunk/emergency_release")
+er_handle = m_glow_grn([
+  box(0.076, 0.022, 0.014) | bevel("all", 0.005, segs=2) | rot(-4, 0, 0) | move(-0.155, 1.682, 0.830),
+  box(0.018, 0.022, 0.026) | bevel("all", 0.004, segs=1) | rot(-4, 0, 0) | move(-0.155, 1.676, 0.844)
+]) | group("trunk/emergency_release")
+er_grip_rib = m_bezel_abs(box(0.044, 0.005, 0.004) | rot(-4, 0, 0) | move(-0.155, 1.691, 0.830)) | group("trunk/emergency_release")

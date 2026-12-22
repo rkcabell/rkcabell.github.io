@@ -1,0 +1,76 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth - Dash trim over scene.gltf interior_torpedo
+# Stitched lower pad, vent blade, round vents, 7 in screen, HVAC stack, gauge rings, pedals
+# Reference: owner's manual p.11-12, p.77 and photos of a 2017 US Abarth
+# Authored in car coordinates (x = left/driver, y = up from ground, z = front, metres);
+# c() turns that into Sculta Z-up so the exported GLB lands back on the same numbers.
+# Colours here are previews only: carinterior.js swaps every int_* material for a textured one.
+# ==============================================================================
+def c(g) = g | rot(90, 0, 0)
+def m_soft(g)   = g | mat("int_soft",   color=(0.10, 0.10, 0.105), metallic=0.0, roughness=0.80)
+def m_leather(g)= g | mat("int_leather",color=(0.09, 0.09, 0.095), metallic=0.0, roughness=0.55)
+def m_plastic(g)= g | mat("int_plastic",color=(0.07, 0.07, 0.075), metallic=0.0, roughness=0.65)
+def m_gloss(g)  = g | mat("int_gloss",  color=(0.03, 0.03, 0.035), metallic=0.0, roughness=0.15)
+def m_trim(g)   = g | mat("int_trim",   color=(0.16, 0.165, 0.175), metallic=0.4, roughness=0.40)
+def m_silver(g) = g | mat("int_silver", color=(0.72, 0.73, 0.75), metallic=0.8, roughness=0.32)
+def m_red(g)    = g | mat("int_red",    color=(0.75, 0.05, 0.06), metallic=0.0, roughness=0.45)
+def m_dark(g)   = g | mat("int_dark",   color=(0.015, 0.015, 0.017), metallic=0.0, roughness=0.95)
+
+# The dash end caps curve away from the driver beyond |x| = 0.55
+def ex(x) = pow(max(abs(x) - 0.55, 0) / 0.15, 2) * 0.020
+
+# Lower leather pad, 8 mm proud of the dash roll
+_pad = [(0.792, 0.1530), (0.786, 0.1475), (0.772, 0.1440), (0.755, 0.1450), (0.737, 0.1530), (0.716, 0.1710), (0.696, 0.1930), (0.680, 0.2120), (0.674, 0.2240)]
+dash_pad = m_leather(c(sheet([[(-0.665 + 1.33 * i / 40, p, q + ex(-0.665 + 1.33 * i / 40)) for i in range(41)] for (p, q) in _pad], t=0.007))) | group("interior/dash")
+
+# Blade that carries the hazard switch and centre vent, tapering to the passenger vent
+_bl = [(0.0, 0.1800), (0.25, 0.1700), (0.5, 0.1640), (0.75, 0.1580), (1.0, 0.1555)]
+dash_blade = m_trim(c(sheet([[(0.100 - 0.640 * i / 32, 0.849 - (0.047 - 0.024 * i / 32) * f, q) for i in range(33)] for (f, q) in _bl], t=0.006))) | group("interior/dash")
+dash_vent_slot = m_dark(c(box(0.132, 0.026, 0.020, at=(-0.032, 0.825, 0.166)))) | group("interior/dash")
+dash_vent_louvres = m_plastic(c([box(0.128, 0.0022, 0.014, at=(-0.032, 0.8165 + 0.0057 * i, 0.158)) for i in range(4)] + [box(0.0022, 0.022, 0.012, at=(-0.080 + 0.032 * i, 0.825, 0.160)) for i in range(4)])) | group("interior/dash")
+dash_hazard = m_gloss(c(box(0.040, 0.020, 0.014, at=(0.066, 0.825, 0.160)) | bevel(all, 0.002))) | group("interior/dash")
+
+# Three round vents: both dash ends plus the one between wheel and screen
+_vents = [(0.570, 0.802, 0.146), (-0.570, 0.802, 0.146), (0.146, 0.800, 0.142)]
+vent_housing = m_plastic(c([pipe(0.0520, 0.0400, 0.060, segs=56) | move(x, y, z + 0.022) for (x, y, z) in _vents])) | group("interior/dash")
+vent_back = m_dark(c([cyl(0.0405, 0.006, segs=40) | move(x, y, z + 0.020) for (x, y, z) in _vents])) | group("interior/dash")
+vent_ring = m_silver(c([revolve([(0.0400, 0.004), (0.0400, -0.008), (0.0425, -0.0115), (0.0465, -0.0105), (0.0485, -0.006), (0.0485, 0.004), (0.0400, 0.004)], segs=64) | move(x, y, z) for (x, y, z) in _vents])) | group("interior/dash")
+vent_vanes = m_plastic(c([[pipe(0.0270, 0.0250, 0.014, segs=40) | move(x, y, z + 0.004), box(0.079, 0.0022, 0.012) | move(x, y, z + 0.006), box(0.0022, 0.079, 0.012) | move(x, y, z + 0.006)] | flat() for (x, y, z) in _vents])) | group("interior/dash")
+vent_hub = m_silver(c([sphere(0.0085, segs=20, rings=12) | scale(1, 1, 0.6) | move(x, y, z - 0.004) for (x, y, z) in _vents])) | group("interior/dash")
+
+# Free-standing 7 in touchscreen, leaning back 8 degrees
+def scr(g) = g | rot(8, 0, 0) | move(0, 0.905, 0.166)
+screen_frame = m_silver(c(scr(box(0.1900, 0.1120, 0.010) | bevel(vertical, 0.008, segs=3) | move(0, 0, 0.003)))) | group("interior/dash")
+screen_body  = m_gloss(c(scr(box(0.1850, 0.1070, 0.014) | bevel(vertical, 0.007, segs=3) | move(0, 0, -0.001)))) | group("interior/dash")
+screen_foot  = m_plastic(c(scr(box(0.150, 0.070, 0.034) | move(0, -0.012, 0.024)))) | group("interior/dash")
+
+# Climate panel with three ringed knobs, then the switch bar
+hvac_panel = m_plastic(c(box(0.238, 0.072, 0.050) | bevel(vertical, 0.012, segs=3) | move(0, 0.702, 0.172))) | group("interior/dash")
+_kx = [0.074, 0.0, -0.074]
+hvac_ring  = m_silver(c([pipe(0.0295, 0.0262, 0.014, segs=48) | move(x, 0.702, 0.1420) for x in _kx])) | group("interior/dash")
+hvac_knob  = m_gloss(c([cyl(0.0263, 0.018, segs=48) | move(x, 0.702, 0.1425) for x in _kx])) | group("interior/dash")
+switch_bar = m_gloss(c(box(0.186, 0.022, 0.030) | bevel(vertical, 0.003) | rot(20, 0, 0) | move(0, 0.652, 0.143))) | group("interior/dash")
+
+# Engine start button and the lower-left switch pad
+start_ring = m_silver(c(pipe(0.0165, 0.0140, 0.012, segs=36) | move(0.150, 0.722, 0.158))) | group("interior/dash")
+start_btn  = m_gloss(c(cyl(0.0141, 0.012, segs=36) | move(0.150, 0.722, 0.159))) | group("interior/dash")
+left_switches = m_gloss(c([box(0.030, 0.022, 0.012) | bevel(vertical, 0.002) | rot(-38, 0, 0) | move(0.480 + 0.034 * i, 0.706, 0.176) for i in range(3)])) | group("interior/dash")
+
+# Gauge rings inside the binnacle; dial faces are drawn in carinterior.js
+tach_ring = m_silver(c(pipe(0.0490, 0.0455, 0.012, segs=72) | move(0.340, 0.866, 0.1690))) | group("interior/cluster")
+side_rings = m_plastic(c([pipe(0.0370, 0.0340, 0.010, segs=56) | move(x, 0.857, 0.1710) for x in [0.250, 0.430]])) | group("interior/cluster")
+
+# Aluminium pedals for the automatic: floor-hinged accelerator, wide hanging brake, footrest.
+# Every plate leans away from the driver, top towards the front (+z); the footwell wall behind them
+# slopes 24 degrees (z 0.444 at y 0.20, z 0.529 at y 0.40), and the footrest lies parallel to it.
+# Local -z is the face the shoe touches.
+def lean(g, a, y, z) = g | rot(a, 0, 0) | move(0, y, z)
+def accel(g) = lean(g | move(0.165, 0, 0), 28, 0.272, 0.430)
+def brake(g) = lean(g | move(0.300, 0, 0), 24, 0.335, 0.405)
+def rest(g)  = lean(g | move(0.555, 0, 0), 24, 0.300, 0.463)
+pedal_plates = m_silver(c([accel(box(0.050, 0.150, 0.006) | bevel(vertical, 0.010, segs=3)), brake(box(0.105, 0.062, 0.006) | bevel(vertical, 0.010, segs=3)), rest(box(0.070, 0.150, 0.006) | bevel(vertical, 0.010, segs=3))])) | group("interior/pedals")
+pedal_grips = m_dark(c([accel(box(0.036, 0.007, 0.004) | move(0, -0.054 + 0.018 * i, -0.004)) for i in range(7)] + [brake(box(0.016, 0.040, 0.004) | move(-0.036 + 0.024 * i, 0, -0.004)) for i in range(4)] + [rest(box(0.050, 0.007, 0.004) | move(0, -0.050 + 0.020 * i, -0.004)) for i in range(6)])) | group("interior/pedals")
+# Accelerator: hinge on the floor and a push rod to the wall. Brake: arm hanging from behind the dash
+pedal_arms = m_plastic(c([accel(box(0.040, 0.020, 0.016) | move(0, -0.080, 0.004)), tube([(0.165, 0.300, 0.446), (0.165, 0.318, 0.505)], r=0.006, segs=16), tube(bezier([(0.300, 0.340, 0.4235), (0.300, 0.420, 0.4600), (0.300, 0.540, 0.515), (0.300, 0.665, 0.500)], segs=16), r=0.009, segs=16)])) | group("interior/pedals")
+# Solid base that carries the footrest against the wall
+pedal_rest_base = m_plastic(c(rest(box(0.062, 0.142, 0.026) | move(0, 0, 0.0155)))) | group("interior/pedals")

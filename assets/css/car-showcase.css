@@ -1,0 +1,1043 @@
+/* ============================================================================
+   2017 Fiat 124 Spider Abarth — Interactive 3D Showcase (Step 4: Trunk)
+   ============================================================================ */
+
+/* Expand the Cayman layout container on Car.html so the 3D stage fills the screen */
+#content.main-content {
+  max-width: min(96vw, 1760px);
+  width: 100%;
+  padding: 0.75rem clamp(0.75rem, 2vw, 2rem) 1.5rem;
+}
+
+.car-showcase-header {
+  text-align: center;
+  margin-bottom: 0.55rem;
+}
+
+.main-content .car-showcase-header h1 {
+  margin-top: 0.25rem;
+  margin-bottom: 0.2rem;
+  font-size: clamp(1.5rem, 2.2vw, 2.1rem);
+  color: #f4f4f6;
+}
+
+.main-content .car-showcase-subtitle {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #cfd4dc;
+  letter-spacing: 0.02em;
+}
+
+.car-stage-shell {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin: 0.5rem auto 1rem;
+}
+
+#three-container.car-viewport {
+  position: relative;
+  width: 100%;
+  height: clamp(520px, 78vh, 920px);
+  background: radial-gradient(circle at 50% 42%, #232730 0%, #0f1116 75%, #090a0d 100%);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+
+#three-container.car-viewport:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+}
+
+#three-container.car-viewport canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+/* Loading & diagnostic status bar */
+.car-loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: rgba(11, 13, 18, 0.88);
+  color: #f3f4f6;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  z-index: 30;
+  transition: opacity 0.35s ease;
+}
+
+.car-loading-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.car-status-banner {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  max-width: 540px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  background: rgba(24, 18, 12, 0.88);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  z-index: 22;
+  backdrop-filter: blur(8px);
+}
+
+.car-status-banner[hidden] {
+  display: none;
+}
+
+/* Compact top-left HUD controls */
+.car-hud-stack {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  max-height: calc(100% - 1.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  z-index: 20;
+  pointer-events: none;
+}
+
+#three-container.car-viewport:has(.car-inspector-card:not([hidden])) .car-hud-stack {
+  max-width: calc(100% - 332px);
+}
+
+.car-hud-bar,
+.car-hud-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  pointer-events: none;
+}
+
+.car-hud-subbar[hidden] {
+  display: none;
+}
+
+.car-hud-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 19, 26, 0.76);
+  color: #f3f4f6;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.car-hud-btn:hover {
+  background: rgba(196, 22, 28, 0.85);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.car-hud-btn[aria-pressed="true"] {
+  background: rgba(196, 22, 28, 0.92);
+  border-color: #fca5a5;
+}
+
+.car-hud-btn[hidden] {
+  display: none;
+}
+
+.car-hud-btn--accent {
+  border-color: rgba(250, 204, 21, 0.52);
+}
+
+.car-hud-btn--accent:hover {
+  background: rgba(202, 138, 4, 0.88);
+  border-color: #fde047;
+}
+
+.car-hud-btn--accent[aria-pressed="true"] {
+  background: rgba(202, 138, 4, 0.92);
+  border-color: #fef08a;
+  color: #111827;
+}
+
+.car-hud-btn--sm {
+  padding: 0.34rem 0.68rem;
+  font-size: 0.74rem;
+  border-color: rgba(250, 204, 21, 0.42);
+}
+
+.car-hud-btn--sm:hover {
+  background: rgba(202, 138, 4, 0.85);
+  border-color: #fde047;
+}
+
+.car-hud-btn--sm[aria-pressed="true"] {
+  background: rgba(202, 138, 4, 0.92);
+  border-color: #fef08a;
+  color: #111827;
+}
+
+/* Tabbed menu */
+.car-menu {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-width: 100%;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(13, 15, 21, 0.8);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(14px);
+}
+
+.car-menu-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0 0.35rem;
+}
+
+.car-menu-tabs {
+  display: flex;
+  margin-right: 0.35rem;
+}
+
+.car-menu-tab,
+.car-menu-icon {
+  min-height: 42px;
+  border: 0;
+  background: none;
+  color: #aeb5c0;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.car-menu-tab {
+  position: relative;
+  padding: 0 0.7rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.car-menu-icon {
+  flex: 0 0 auto;
+  width: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+#btn-menu-fold svg {
+  transition: rotate 0.2s ease;
+}
+
+#btn-menu-fold.is-folded svg {
+  rotate: 180deg;
+}
+
+.car-menu-tab[hidden],
+.car-menu-panel[hidden] {
+  display: none;
+}
+
+.car-menu-tab:hover,
+.car-menu-icon:hover,
+.car-menu-icon[aria-pressed="true"],
+.car-menu-tab[aria-selected="true"] {
+  color: #ffffff;
+}
+
+.car-menu-tab[aria-expanded="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.7rem 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #dc2626;
+}
+
+.car-menu-tab:focus-visible,
+.car-menu-icon:focus-visible,
+.car-scene:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: -3px;
+  border-radius: 10px;
+}
+
+.car-menu-panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.car-menu .car-hud-subbar {
+  margin-top: 0.45rem;
+}
+
+.car-menu .car-hud-btn {
+  min-height: 34px;
+  border-radius: 9px;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: none;
+}
+
+.car-menu .car-hud-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.car-menu .car-hud-btn[aria-pressed="true"] {
+  border-color: #f87171;
+  background: rgba(196, 22, 28, 0.92);
+}
+
+.car-menu .car-hud-btn--accent,
+.car-menu .car-hud-btn--sm {
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+.car-menu .car-hud-btn--accent[aria-pressed="true"],
+.car-menu .car-hud-btn--sm[aria-pressed="true"] {
+  border-color: #fef08a;
+  background: rgba(234, 179, 8, 0.95);
+}
+
+/* Car tab: a drawing of the car from above beside its controls */
+.car-panel {
+  display: grid;
+  grid-template-columns: 148px 214px;
+  gap: 0.6rem;
+}
+
+.car-plan {
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background:
+    repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.09) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.09) 0 1px, transparent 1px 12px),
+    rgba(2, 6, 14, 0.55);
+}
+
+.car-plan :is(path, rect, circle) {
+  stroke: #64748b;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  fill: none;
+  transition: fill 0.3s ease, stroke 0.3s ease, transform 0.5s ease, opacity 0.3s ease;
+}
+
+.car-plan .car-plan-shell {
+  fill: #111827;
+  stroke: #cbd5e1;
+  stroke-width: 1.8;
+}
+
+.car-plan.is-lifted .car-plan-shell {
+  stroke: #ef4444;
+}
+
+.car-plan [data-zone] {
+  cursor: pointer;
+}
+
+.car-plan .car-plan-part {
+  fill: rgba(148, 163, 184, 0.16);
+  stroke: #94a3b8;
+}
+
+.car-plan .is-near .car-plan-part {
+  fill: rgba(226, 232, 240, 0.34);
+  stroke: #ffffff;
+}
+
+.car-plan .is-on .car-plan-part {
+  fill: rgba(220, 38, 38, 0.62);
+  stroke: #fca5a5;
+}
+
+/* Folded, the top is only an outline over the seats */
+.car-plan [data-zone="top"]:not(.is-on) .car-plan-part {
+  fill: rgba(148, 163, 184, 0.03);
+  stroke-dasharray: 3 3;
+}
+
+.car-plan [data-zone="top"]:not(.is-on).is-near .car-plan-part {
+  fill: rgba(226, 232, 240, 0.2);
+}
+
+.car-plan [data-zone="wheels"].is-on .car-plan-part {
+  transform: translateX(-15px);
+}
+
+.car-plan-door-l {
+  transform-origin: 25px 104px;
+}
+
+.car-plan-door-r {
+  transform-origin: 115px 104px;
+}
+
+.car-plan .is-on .car-plan-door-l {
+  transform: rotate(38deg);
+}
+
+.car-plan .is-on .car-plan-door-r {
+  transform: rotate(-38deg);
+}
+
+.car-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.car-row {
+  white-space: nowrap;
+  flex: 1 0 34px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.45rem;
+  border: 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  background: none;
+  color: #e5e7eb;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.car-row.is-near:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.car-row:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.car-row:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: -2px;
+}
+
+.car-row-name {
+  margin-right: auto;
+}
+
+.car-row-value {
+  color: #94a3b8;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 400;
+}
+
+.car-row[aria-pressed="true"] .car-row-value {
+  color: #fca5a5;
+}
+
+.car-row-switch {
+  flex: 0 0 auto;
+  position: relative;
+  width: 26px;
+  height: 14px;
+  border-radius: 3px;
+  background: #334155;
+  transition: background-color 0.16s ease;
+}
+
+.car-row-switch::after {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 10px;
+  border-radius: 2px;
+  background: #cbd5e1;
+  transition: translate 0.16s ease;
+}
+
+.car-row[aria-pressed="true"] .car-row-switch {
+  background: #dc2626;
+}
+
+.car-row[aria-pressed="true"] .car-row-switch::after {
+  translate: 12px 0;
+  background: #ffffff;
+}
+
+/* The bar along the bottom fills as the car goes up */
+.car-row--lift {
+  flex-basis: 42px;
+  margin-top: 0.4rem;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-radius: 6px;
+  background: linear-gradient(#ef4444, #ef4444) left bottom / calc(var(--lift, 0) * 100%) 3px no-repeat, rgba(220, 38, 38, 0.12);
+}
+
+.car-row--lift.is-near:not(:disabled) {
+  background-color: rgba(220, 38, 38, 0.28);
+}
+
+#btn-toggle-cover {
+  margin-top: 0.5rem;
+}
+
+/* Photo mode: only the car. Hidden, not removed, because other scripts measure these. */
+.is-photo .car-hud-stack,
+.is-photo .car-hotspot-layer,
+.is-photo .car-inspector-card,
+.is-photo .car-status-banner,
+.is-photo #underside-bar {
+  visibility: hidden;
+}
+
+.is-photo :is(.car-hud-stack, .car-hotspot-layer, #underside-bar) * {
+  visibility: hidden;
+}
+
+.is-photo.is-still {
+  cursor: none;
+}
+
+.car-photo-bar {
+  display: none;
+  position: absolute;
+  bottom: 0.9rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 26;
+  gap: 0.5rem;
+  transition: opacity 0.4s ease;
+}
+
+.is-photo .car-photo-bar {
+  display: flex;
+}
+
+.is-photo.is-still .car-photo-bar {
+  opacity: 0;
+}
+
+.car-photo-btn {
+  min-height: 38px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(13, 15, 21, 0.72);
+  color: #f3f4f6;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#btn-photo-save {
+  border-color: #f87171;
+  background: rgba(196, 22, 28, 0.92);
+}
+
+.car-photo-btn:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+/* The parts list comes from aftermarket.js with its own button & place on the page; the tab replaces both */
+#btn-parts {
+  display: none;
+}
+
+#menu-panel-parts {
+  padding: 0.25rem;
+}
+
+#menu-panel-parts .car-parts-panel {
+  display: block;
+  position: static;
+  width: 290px;
+  max-width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+
+.car-scenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.car-scene {
+  width: 132px;
+  padding: 0.3rem 0.3rem 0.4rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3f4f6;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.car-scene:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.car-scene[aria-pressed="true"] {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 1px #ef4444;
+}
+
+.car-scene-picture {
+  display: block;
+  height: 58px;
+  margin-bottom: 0.35rem;
+  border-radius: 7px;
+  background: linear-gradient(#374151 55%, #1f2937 55%);
+}
+
+.car-scene[data-scene="rig"] .car-scene-picture {
+  background:
+    linear-gradient(#ffffff, #ffffff) 50% 22% / 62% 3px no-repeat,
+    linear-gradient(#ffffff, #ffffff) 50% 38% / 40% 2px no-repeat,
+    radial-gradient(ellipse 42% 16% at 50% 79%, transparent 88%, #b91c1c 90%, #b91c1c 98%, transparent 100%),
+    linear-gradient(#050506 25%, #3b0508 60%, #17181b 60%, #0c0d0f);
+}
+
+.car-scene[data-scene="sunrise"] .car-scene-picture {
+  background:
+    radial-gradient(circle at 28% 46%, #ffffff 0 5px, rgba(255, 236, 170, 0.75) 7px, transparent 24px),
+    linear-gradient(#5b8fce, #f0cf7c 58%, #cda85e 58%, #3f74b8);
+}
+
+.car-inspector-action {
+  margin-top: 0.65rem;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  background: rgba(250, 204, 21, 0.14);
+  color: #fef08a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.car-inspector-action:hover {
+  background: rgba(250, 204, 21, 0.28);
+  border-color: #fde047;
+}
+
+.car-hud-btn:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+.car-hud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+}
+
+/* Floating 3D-projected circle hotspots */
+.car-hotspot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+}
+
+.car-hotspot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  background: rgba(17, 20, 28, 0.78);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  translate: calc(var(--hx, -999px) - 50%) calc(var(--hy, -999px) - 50%);
+  scale: var(--hs, 1);
+  transform-origin: center;
+  box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65), 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: scale 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.18s ease;
+  will-change: translate, scale;
+}
+
+.car-hotspot[hidden] {
+  display: none;
+}
+
+.car-hotspot--hood,
+.car-hotspot--trunk {
+  width: 34px;
+  height: 34px;
+  background: rgba(196, 22, 28, 0.9);
+  animation: car-hotspot-pulse 2.2s infinite;
+}
+
+.car-hotspot--cargo {
+  background: rgba(24, 28, 36, 0.88);
+  border-color: #d1d5db;
+  color: #f9fafb;
+}
+
+.car-hotspot--emergency {
+  background: rgba(24, 26, 34, 0.9);
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.car-hotspot--tools {
+  background: rgba(22, 28, 38, 0.9);
+  border-color: #93c5fd;
+  color: #dbeafe;
+}
+
+.car-hotspot--safety {
+  background: rgba(18, 28, 20, 0.9);
+  border-color: #a3e635;
+  color: #d9f99d;
+}
+
+.car-hotspot--manual {
+  background: rgba(20, 26, 38, 0.86);
+  border-color: #facc15;
+  color: #fef08a;
+}
+
+.car-hotspot--abarth {
+  background: rgba(175, 20, 26, 0.86);
+  border-color: #ffffff;
+}
+
+.car-hotspot--chassis {
+  background: rgba(19, 23, 32, 0.88);
+  border-color: #f5c400;
+  color: #fde047;
+}
+
+.car-hotspot--braking {
+  background: rgba(185, 28, 28, 0.9);
+  border-color: #fecaca;
+  color: #ffffff;
+}
+
+.car-hotspot--exhaust {
+  background: rgba(24, 28, 36, 0.88);
+  border-color: #e5e7eb;
+  color: #f9fafb;
+}
+
+.car-hotspot:hover,
+.car-hotspot:focus-visible,
+.car-hotspot.is-active {
+  background: #dc2626;
+  border-color: #ffffff;
+  color: #ffffff;
+  z-index: 18;
+  --hs: 1.18;
+}
+
+.car-hotspot:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+.car-hotspot-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.24rem 0.52rem;
+  border-radius: 6px;
+  background: rgba(12, 14, 20, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f9fafb;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.car-hotspot:not(.is-active):hover .car-hotspot-tooltip,
+.car-hotspot:not(.is-active):focus-visible .car-hotspot-tooltip {
+  opacity: 1;
+}
+
+@keyframes car-hotspot-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.72), 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(239, 68, 68, 0), 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0), 0 4px 12px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Engine-part inspection detail card */
+.car-inspector-card {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: min(310px, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  overflow-y: auto;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: rgba(15, 18, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  color: #f3f4f6;
+  z-index: 25;
+  text-align: left;
+}
+
+.car-inspector-card[hidden] {
+  display: none;
+}
+
+.car-inspector-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.car-inspector-badge {
+  display: inline-block;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.3rem;
+}
+
+.main-content .car-inspector-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.car-inspector-close {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.car-inspector-close:hover {
+  background: rgba(220, 38, 38, 0.8);
+  color: #ffffff;
+}
+
+.car-inspector-close:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+.main-content .car-inspector-desc {
+  margin: 0 0 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #d1d5db;
+}
+
+.main-content .car-inspector-specs {
+  margin: 0;
+  padding: 0.55rem 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.main-content .car-inspector-specs dt {
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+.main-content .car-inspector-specs dd {
+  margin: 0;
+  padding: 0;
+  font-size: 0.78rem;
+  color: #f9fafb;
+  text-align: right;
+}
+
+.car-inspector-manual {
+  margin-top: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.74rem;
+  color: #fde68a;
+}
+
+.car-controls-hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: #b8bec8;
+}
+
+.car-attribution {
+  font-size: 0.74rem;
+  color: #9ba3af;
+}
+
+.car-attribution a {
+  color: #fca5a5;
+}
+
+@media (max-width: 640px) {
+  #three-container.car-viewport {
+    height: 68vh;
+    min-height: 360px;
+  }
+
+  .car-menu-head {
+    padding: 0 0.15rem;
+  }
+
+  .car-row {
+    gap: 0.35rem;
+    padding: 0 0.3rem;
+    font-size: 0.78rem;
+  }
+
+  .car-panel {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .car-menu-tabs {
+    margin-right: auto;
+  }
+
+  .car-menu-tab {
+    padding: 0 0.34rem;
+  }
+
+  .car-menu-tab[aria-expanded="true"]::after {
+    inset: auto 0.34rem 0;
+  }
+
+  .car-menu-icon {
+    width: 27px;
+  }
+
+  #three-container.car-viewport .car-hud-stack,
+  #three-container.car-viewport:has(.car-inspector-card:not([hidden])) .car-hud-stack {
+    top: 0.5rem;
+    left: 0.5rem;
+    max-width: calc(100% - 1rem);
+    max-height: 62%;
+  }
+
+  .car-inspector-card {
+    top: auto;
+    bottom: 0.5rem;
+    right: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    max-height: 46%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-hotspot--hood,
+  .car-hotspot--trunk {
+    animation: none;
+  }
+  .car-hotspot,
+  .car-hud-btn,
+  .car-menu-tab,
+  .car-menu-icon,
+  .car-plan :is(path, rect, circle),
+  .car-row-switch,
+  .car-row-switch::after,
+  .car-loading-overlay {
+    transition: none;
+  }
+}

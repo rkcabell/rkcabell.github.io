@@ -1,0 +1,391 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth — 1.4L MultiAir Turbo Engine Bay (Realism Pass)
+# Stock US-Spec LHD 2017 Abarth matched directly to real engine bay photo &
+# Owner's Manual (17BAFX124-126-AD) p. 69, 201-205, 223-224, 237-240
+# Coordinate system: Sculta Z-up, -Y = front nose, +X = driver/left, Z = 0 ground
+# Cavity bounds (rig_spec.json): X [-0.54, +0.54], Y [-1.74, -0.58], Z [0.21, 0.78]
+# ==============================================================================
+
+# --- Material helper functions ---
+def m_bay_black(g)   = g | mat("bay_black",   color=(0.075, 0.08, 0.09),  metallic=0.12, roughness=0.70)
+def m_bay_red(g)     = g | mat("bay_red",     color=(0.74, 0.055, 0.065), metallic=0.22, roughness=0.30)
+def m_cast_alu(g)    = g | mat("cast_alu",    color=(0.66, 0.68, 0.71),   metallic=0.80, roughness=0.40)
+def m_mach_alu(g)    = g | mat("mach_alu",    color=(0.82, 0.84, 0.87),   metallic=0.90, roughness=0.24)
+def m_cast_iron(g)   = g | mat("cast_iron",   color=(0.21, 0.22, 0.24),   metallic=0.62, roughness=0.58)
+def m_gunmetal(g)    = g | mat("gunmetal",    color=(0.24, 0.25, 0.28),   metallic=0.70, roughness=0.38)
+def m_brace_blk(g)   = g | mat("brace_blk",   color=(0.13, 0.135, 0.15),  metallic=0.55, roughness=0.34)
+def m_heatshield(g)  = g | mat("heatshield",  color=(0.68, 0.61, 0.54),   metallic=0.82, roughness=0.36)
+def m_bronze_hot(g)  = g | mat("turbine_hot", color=(0.45, 0.34, 0.26),   metallic=0.76, roughness=0.46)
+def m_stainless(g)   = g | mat("stainless",   color=(0.78, 0.80, 0.82),   metallic=0.90, roughness=0.25)
+def m_plastic_dk(g)  = g | mat("plastic_dk",  color=(0.10, 0.105, 0.115), metallic=0.04, roughness=0.58)
+def m_cover_grey(g)  = g | mat("cover_grey",  color=(0.18, 0.185, 0.20),  metallic=0.08, roughness=0.48)
+def m_cover_rib(g)   = g | mat("cover_rib",   color=(0.12, 0.125, 0.138), metallic=0.06, roughness=0.54)
+def m_cover_txt(g)   = g | mat("cover_txt",   color=(0.90, 0.92, 0.94),   metallic=0.25, roughness=0.26)
+def m_fuse_lid(g)    = g | mat("fuse_lid",    color=(0.14, 0.145, 0.16),  metallic=0.05, roughness=0.52)
+def m_rubber(g)      = g | mat("rubber",      color=(0.065, 0.068, 0.075),metallic=0.02, roughness=0.84)
+def m_abarth_red(g)  = g | mat("abarth_red",  color=(0.82, 0.07, 0.08),   metallic=0.18, roughness=0.32)
+def m_abarth_yel(g)  = g | mat("abarth_yel",  color=(0.92, 0.74, 0.08),   metallic=0.12, roughness=0.36)
+def m_sensor_grn(g)  = g | mat("sensor_grn",  color=(0.16, 0.62, 0.28),   metallic=0.05, roughness=0.42)
+def m_tank_white(g)  = g | mat("tank_white",  color=(0.90, 0.91, 0.89),   metallic=0.02, roughness=0.34)
+def m_tank_cream(g)  = g | mat("tank_cream",  color=(0.87, 0.84, 0.76),   metallic=0.02, roughness=0.36)
+def m_coolant_pk(g)  = g | mat("coolant_pk",  color=(0.85, 0.18, 0.34),   metallic=0.04, roughness=0.24)
+def m_washer_blu(g)  = g | mat("washer_blu",  color=(0.14, 0.46, 0.86),   metallic=0.05, roughness=0.34)
+def m_brass(g)       = g | mat("brass",       color=(0.78, 0.64, 0.30),   metallic=0.86, roughness=0.28)
+def m_copper(g)      = g | mat("copper",      color=(0.76, 0.44, 0.25),   metallic=0.84, roughness=0.30)
+
+# ==============================================================================
+# 1. ORGANIC ROSSO PASSIONE BAY PERIMETER, SLAM PANEL & LOW TUCKED STRUT TOWERS
+# ==============================================================================
+bay_undertray = m_bay_black(box(0.94, 0.96, 0.018) | move(0.0, -1.16, 0.224)) | group("engine/bay_structure")
+bay_subframe_cross = m_cast_alu(box(0.86, 0.105, 0.050) | move(0.0, -1.195, 0.252)) | group("engine/bay_structure")
+
+# Longitudinal frame rails
+bay_rail_l = m_bay_red(box(0.068, 0.90, 0.082) | move(0.395, -1.17, 0.278)) | group("engine/bay_structure")
+bay_rail_r = m_bay_red(box(0.068, 0.90, 0.082) | move(-0.395, -1.17, 0.278)) | group("engine/bay_structure")
+
+# Firewall thermal bulkhead & contoured black cowl plenum with rubber hood seal
+bay_firewall = m_bay_black(box(1.00, 0.024, 0.50) | move(0.0, -0.668, 0.480)) | group("engine/bay_structure")
+bay_fw_ribs = m_gunmetal([box(0.82, 0.010, 0.014) | move(0.0, -0.680, 0.36 + i * 0.058) for i in range(5)]) | group("engine/bay_structure")
+bay_cowl_plenum = m_plastic_dk(box(1.00, 0.065, 0.036) | bevel("top_rim", 0.008, segs=2) | move(0.0, -0.685, 0.742)) | group("engine/bay_structure")
+bay_cowl_seal = m_rubber(tube([(-0.49, -0.715, 0.758), (-0.25, -0.708, 0.762), (0.0, -0.705, 0.763), (0.25, -0.708, 0.762), (0.49, -0.715, 0.758)], r=0.008, segs=10)) | group("engine/bay_structure")
+
+# Low dark inner wheelhouse liners (tucked down so Rosso Passione rails frame the bay naturally)
+bay_liner_l = m_bay_black(box(0.020, 0.84, 0.34) | move(0.506, -1.12, 0.425)) | group("engine/bay_structure")
+bay_liner_r = m_bay_black(box(0.020, 0.84, 0.34) | move(-0.506, -1.12, 0.425)) | group("engine/bay_structure")
+
+# Sculpted Rosso Passione inner fender rails flowing smoothly from cowl to front nose
+bay_fender_rail_l = m_bay_red(box(0.062, 0.84, 0.024) | bevel("top_rim", 0.006, segs=1) | rot(3.6, 0, 0) | move(0.486, -1.12, 0.672)) | group("engine/bay_structure")
+bay_fender_rail_r = m_bay_red(box(0.062, 0.84, 0.024) | bevel("top_rim", 0.006, segs=1) | rot(3.6, 0, 0) | move(-0.486, -1.12, 0.672)) | group("engine/bay_structure")
+
+# Curved body-colored Rosso Passione front core support / slam panel (signature real-car look!)
+_slam_outer = [
+  (-0.49, -1.54), (-0.43, -1.61), (-0.28, -1.665), (0.0, -1.685),
+  ( 0.28, -1.665), ( 0.43, -1.61), ( 0.49, -1.54),
+  ( 0.43, -1.515), ( 0.26, -1.568), (0.0, -1.586),
+  (-0.26, -1.568), (-0.43, -1.515)
+]
+bay_slam_red = m_bay_red(extrude2d(_slam_outer, 0.618, 0.646)) | group("engine/bay_structure")
+bay_slam_front_lip = m_bay_red(box(0.48, 0.020, 0.055) | move(0.0, -1.664, 0.602)) | group("engine/bay_structure")
+bay_slam_sides = m_bay_black([box(0.042, 0.068, 0.36) | move(s * 0.445, -1.62, 0.435) for s in [-1, 1]]) | group("engine/bay_structure")
+
+# Black front corner bumper-trim wings with authentic yellow caution decals hugging the curved red slam panel
+bay_front_trim_l = m_plastic_dk(box(0.22, 0.030, 0.014) | rot(0, 0, 14) | move(0.245, -1.656, 0.646)) | group("engine/bay_structure")
+bay_front_trim_r = m_plastic_dk(box(0.22, 0.030, 0.014) | rot(0, 0, -14) | move(-0.245, -1.656, 0.646)) | group("engine/bay_structure")
+bay_caution_l = m_abarth_yel(box(0.046, 0.016, 0.004) | rot(0, 0, 12) | move(0.175, -1.664, 0.654)) | group("engine/bay_structure")
+bay_caution_r = m_abarth_yel(box(0.046, 0.016, 0.004) | rot(0, 0, -12) | move(-0.175, -1.664, 0.654)) | group("engine/bay_structure")
+
+# Two distinctive black oval rubber hood bump-stop grommets on the red slam panel
+bay_oval_stops = m_rubber([cyl(0.028, 0.014, segs=20) | scale(1.45, 0.72, 1.0) | move(s * 0.285, -1.618, 0.648) for s in [-1, 1]]) | group("engine/bay_structure")
+bay_oval_rings = m_plastic_dk([cyl(0.018, 0.017, segs=18) | scale(1.35, 0.68, 1.0) | move(s * 0.285, -1.618, 0.649) for s in [-1, 1]]) | group("engine/bay_structure")
+
+# Exposed center metallic hood latch assembly
+bay_hood_latch = m_stainless(box(0.088, 0.052, 0.046) | move(0.0, -1.655, 0.630)) | group("engine/bay_structure")
+bay_latch_hook = m_gunmetal(box(0.028, 0.036, 0.014) | move(0.0, -1.668, 0.650)) | group("engine/bay_structure")
+
+# Low, compact tucked front strut towers (Z = 0.668 — tucked naturally below fender rails!)
+bay_tower_l = m_bay_red(cone(0.084, 0.064, 0.27, segs=24) | move(0.432, -1.165, 0.520)) | group("engine/bay_structure")
+bay_tower_r = m_bay_red(cone(0.084, 0.064, 0.27, segs=24) | move(-0.432, -1.165, 0.520)) | group("engine/bay_structure")
+bay_tophat_l = m_plastic_dk(cyl(0.044, 0.016, segs=24) | move(0.432, -1.165, 0.660)) | group("engine/bay_structure")
+bay_tophat_r = m_plastic_dk(cyl(0.044, 0.016, segs=24) | move(-0.432, -1.165, 0.660)) | group("engine/bay_structure")
+bay_damper_nut_l = m_mach_alu(cyl(0.012, 0.018, segs=6) | move(0.432, -1.165, 0.672)) | group("engine/bay_structure")
+bay_damper_nut_r = m_mach_alu(cyl(0.012, 0.018, segs=6) | move(-0.432, -1.165, 0.672)) | group("engine/bay_structure")
+bay_studs_l = m_stainless([cyl(0.005, 0.018, segs=6) | move(0.432 + 0.048 * cos(i * 2.094), -1.165 + 0.048 * sin(i * 2.094), 0.669) for i in range(3)]) | group("engine/bay_structure")
+bay_studs_r = m_stainless([cyl(0.005, 0.018, segs=6) | move(-0.432 + 0.048 * cos(i * 2.094), -1.165 + 0.048 * sin(i * 2.094), 0.669) for i in range(3)]) | group("engine/bay_structure")
+
+# ==============================================================================
+# 2. STOCK 2017 ABARTH OEM 3-POINT FRONT STRUT TOWER BRACE (Sleek Satin Black)
+#    Tight V-brace hugging strut towers & firewall cowl just like real photo!
+# ==============================================================================
+brace_plate_l = m_brace_blk(pipe(0.064, 0.036, 0.010, segs=24) | move(0.432, -1.165, 0.663)) | group("engine/strut_brace")
+brace_plate_r = m_brace_blk(pipe(0.064, 0.036, 0.010, segs=24) | move(-0.432, -1.165, 0.663)) | group("engine/strut_brace")
+brace_clevis_l = m_brace_blk(box(0.038, 0.048, 0.022) | move(0.408, -1.135, 0.675)) | group("engine/strut_brace")
+brace_clevis_r = m_brace_blk(box(0.038, 0.048, 0.022) | move(-0.408, -1.135, 0.675)) | group("engine/strut_brace")
+
+# Tight twin-angled satin-black diagonal bars sweeping from strut towers to firewall cowl mounts
+_brace_leg_l = bezier([(0.408, -1.135, 0.678), (0.335, -0.945, 0.715), (0.200, -0.775, 0.736)], segs=16)
+_brace_leg_r = bezier([(-0.408, -1.135, 0.678), (-0.335, -0.945, 0.715), (-0.200, -0.775, 0.736)], segs=16)
+_brace_center = [(0.200, -0.775, 0.736), (0.000, -0.768, 0.738), (-0.200, -0.775, 0.736)]
+_brace_cowl_l = [(0.200, -0.775, 0.736), (0.055, -0.692, 0.738)]
+_brace_cowl_r = [(-0.200, -0.775, 0.736), (-0.055, -0.692, 0.738)]
+brace_bars = m_brace_blk([
+  tube(_brace_leg_l, r=0.0125, segs=14),
+  tube(_brace_center, r=0.0125, segs=14),
+  tube(_brace_leg_r, r=0.0125, segs=14),
+  tube(_brace_cowl_l, r=0.010, segs=12),
+  tube(_brace_cowl_r, r=0.010, segs=12)
+]) | group("engine/strut_brace")
+
+brace_cowl_mount = m_brace_blk(box(0.145, 0.036, 0.018) | move(0.0, -0.692, 0.738)) | group("engine/strut_brace")
+brace_cowl_bolts = m_stainless([cyl(0.0055, 0.016, segs=6) | move(s * 0.048, -0.692, 0.748) for s in [-1, 1]]) | group("engine/strut_brace")
+
+# ==============================================================================
+# 3. 1.4L MULTIAIR INLINE-4 BLOCK, HEAD, EXPOSED COIL PACKS & BALL STUDS
+#    (Rich mechanical top-end revealed when the engine cover is removed!)
+# ==============================================================================
+eng_oil_pan = m_cast_alu(box(0.19, 0.46, 0.092) | bevel("bottom_rim", 0.014, segs=2) | move(0.0, -1.07, 0.282)) | group("engine/block_and_head")
+eng_block = m_cast_iron(box(0.205, 0.48, 0.170) | move(0.0, -1.07, 0.410)) | group("engine/block_and_head")
+eng_block_ribs = m_cast_iron([box(0.218, 0.020, 0.125) | move(0.0, -1.22 + i * 0.100, 0.410) for i in range(4)]) | group("engine/block_and_head")
+eng_oil_filter = m_plastic_dk(cyl(0.035, 0.084, segs=18) | rot(0, -55, 0) | move(-0.150, -1.01, 0.372)) | group("engine/block_and_head")
+
+# Aluminum cylinder head & sculpted MultiAir electro-hydraulic actuator brick
+eng_head = m_cast_alu(box(0.225, 0.485, 0.130) | move(0.0, -1.07, 0.552)) | group("engine/block_and_head")
+eng_cam_carrier = m_cast_alu(box(0.205, 0.455, 0.056) | bevel("top_rim", 0.008, segs=1) | move(0.0, -1.07, 0.640)) | group("engine/block_and_head")
+eng_multiair_brick = m_mach_alu(box(0.135, 0.395, 0.032) | bevel("top_rim", 0.005, segs=1) | move(0.015, -1.06, 0.676)) | group("engine/block_and_head")
+
+# 4 MultiAir electro-hydraulic solenoid actuators + 4 Individual Ignition Coil Packs!
+eng_ma_solenoids = m_stainless([cyl(0.013, 0.026, segs=14) | move(-0.048, -1.20 + i * 0.092, 0.680) for i in range(4)]) | group("engine/block_and_head")
+eng_coils_top = m_abarth_red([box(0.040, 0.044, 0.020) | bevel("top_rim", 0.004, segs=1) | move(0.032, -1.20 + i * 0.092, 0.696) for i in range(4)]) | group("engine/block_and_head")
+eng_coils_stem = m_plastic_dk([cyl(0.013, 0.032, segs=12) | move(0.032, -1.20 + i * 0.092, 0.678) for i in range(4)]) | group("engine/block_and_head")
+eng_coil_bolts = m_stainless([cyl(0.004, 0.012, segs=6) | move(0.060, -1.20 + i * 0.092, 0.694) for i in range(4)]) | group("engine/block_and_head")
+eng_coil_loom = m_rubber(tube([(0.072, -1.22, 0.694), (0.072, -0.86, 0.694), (0.040, -0.74, 0.665)], r=0.0085, segs=10)) | group("engine/block_and_head")
+eng_coil_plugs = m_plastic_dk([box(0.024, 0.016, 0.016) | move(0.058, -1.20 + i * 0.092, 0.694) for i in range(4)]) | group("engine/block_and_head")
+
+# 4 Rubber cover-mounting ball-studs (clearly visible when cover floats off!)
+eng_cover_studs = m_gunmetal([
+  cyl(0.007, 0.024, segs=12) | move(-0.088, -1.24, 0.684),
+  cyl(0.007, 0.024, segs=12) | move( 0.088, -1.24, 0.684),
+  cyl(0.007, 0.024, segs=12) | move(-0.082, -0.89, 0.684),
+  cyl(0.007, 0.024, segs=12) | move( 0.082, -0.89, 0.684)
+]) | group("engine/block_and_head")
+eng_cover_balls = m_stainless([
+  sphere(0.009, segs=12, rings=8) | move(-0.088, -1.24, 0.696),
+  sphere(0.009, segs=12, rings=8) | move( 0.088, -1.24, 0.696),
+  sphere(0.009, segs=12, rings=8) | move(-0.082, -0.89, 0.696),
+  sphere(0.009, segs=12, rings=8) | move( 0.082, -0.89, 0.696)
+]) | group("engine/block_and_head")
+
+# Rear bellhousing & front timing cover + serpentine accessory belt drive
+eng_bellhousing = m_cast_alu(cone(0.132, 0.092, 0.16, segs=24) | rot(-90, 0, 0) | move(0.0, -0.76, 0.388)) | group("engine/block_and_head")
+eng_timing_cover = m_plastic_dk(box(0.170, 0.046, 0.250) | bevel("vertical", 0.014, segs=2) | move(0.0, -1.335, 0.530)) | group("engine/block_and_head")
+eng_pulley_crank = m_gunmetal(cyl(0.060, 0.024, segs=24, axis=y) | move(0.0, -1.372, 0.342)) | group("engine/block_and_head")
+eng_pulley_wp = m_mach_alu(cyl(0.040, 0.020, segs=20, axis=y) | move(0.0, -1.372, 0.486)) | group("engine/block_and_head")
+eng_alternator = m_cast_alu(cyl(0.060, 0.130, segs=20, axis=y) | move(-0.160, -1.265, 0.440)) | group("engine/block_and_head")
+eng_alt_pulley = m_mach_alu(cyl(0.029, 0.022, segs=18, axis=y) | move(-0.160, -1.372, 0.440)) | group("engine/block_and_head")
+eng_ac_comp = m_cast_alu(cyl(0.054, 0.126, segs=20, axis=y) | move(0.152, -1.275, 0.352)) | group("engine/block_and_head")
+eng_ac_pulley = m_gunmetal(cyl(0.042, 0.022, segs=18, axis=y) | move(0.152, -1.372, 0.352)) | group("engine/block_and_head")
+_belt_loop = [
+  (0.0, -1.372, 0.526), (-0.160, -1.372, 0.469), (-0.189, -1.372, 0.440),
+  (-0.160, -1.372, 0.411), (0.0, -1.372, 0.282), (0.152, -1.372, 0.310),
+  (0.194, -1.372, 0.352), (0.152, -1.372, 0.394), (0.040, -1.372, 0.490), (0.0, -1.372, 0.526)
+]
+eng_serpentine_belt = m_rubber(tube(_belt_loop, r=0.007, segs=8)) | group("engine/block_and_head")
+
+# ==============================================================================
+# 4. REMOVABLE STOCK 2017 ABARTH ENGINE COVER (engine/engine_cover)
+#    Exact real-photo silhouette: matte dark charcoal shield, NO red box border,
+#    left pocket for oil cap + yellow dipstick, vertical silver ABARTH spine!
+# ==============================================================================
+# Sculpted rounded organic cover with left cutout pocket around oil cap (-0.055, -1.16)
+_cov_outline = [
+  (-0.088, -1.290), ( 0.088, -1.290), ( 0.114, -1.250), ( 0.116, -0.920),
+  ( 0.095, -0.848), (-0.095, -0.848), (-0.116, -0.920), (-0.116, -1.075),
+  (-0.068, -1.095), (-0.028, -1.120), (-0.022, -1.168), (-0.036, -1.215),
+  (-0.112, -1.225), (-0.110, -1.258)
+]
+cover_shell = m_cover_grey(extrude2d(_cov_outline, 0.692, 0.728) | rot(1.8, 0, 0) | move(0.0, 0.0, 0.032)) | group("engine/engine_cover")
+
+# Subtle raised right-side ABARTH lettering spine & left-side twin longitudinal ribs
+cover_spine_pad = m_cover_grey(box(0.064, 0.395, 0.010) | bevel("top_rim", 0.004, segs=1) | rot(1.8, 0, 0) | move(0.048, -1.068, 0.731)) | group("engine/engine_cover")
+cover_grooves = m_cover_rib([
+  box(0.009, 0.395, 0.006) | rot(1.8, 0, 0) | move(0.010, -1.068, 0.730),
+  box(0.009, 0.395, 0.006) | rot(1.8, 0, 0) | move(0.086, -1.068, 0.730),
+  box(0.010, 0.215, 0.006) | rot(1.8, 0, 0) | move(-0.042, -0.975, 0.732),
+  box(0.010, 0.215, 0.006) | rot(1.8, 0, 0) | move(-0.078, -0.975, 0.732)
+]) | group("engine/engine_cover")
+
+# Authentic vertical white/silver "ABARTH" wordmark running front-to-back on the right spine!
+# Rotated +90 deg around Z so it reads lengthwise along Y just like the real photo
+cover_txt_abarth = m_cover_txt(text3d("ABARTH", height=0.023, depth=0.0045) | rot(0, 0, 90) | rot(1.8, 0, 0) | move(0.048, -1.035, 0.736)) | group("engine/engine_cover")
+cover_spine_bar_f = m_cover_txt(box(0.007, 0.068, 0.004) | rot(1.8, 0, 0) | move(0.048, -1.168, 0.732)) | group("engine/engine_cover")
+cover_spine_bar_r = m_cover_txt(box(0.007, 0.052, 0.004) | rot(1.8, 0, 0) | move(0.048, -0.908, 0.740)) | group("engine/engine_cover")
+
+# ==============================================================================
+# 5. #3 ENGINE OIL FILLER CAP (Manual p. 237-238 — Sits in Left Cover Pocket!)
+# ==============================================================================
+oil_neck = m_plastic_dk(cyl(0.026, 0.042, segs=24) | move(-0.068, -1.158, 0.692)) | group("engine/oil_cap")
+oil_cap_body = m_plastic_dk(cyl(0.030, 0.016, segs=24) | move(-0.068, -1.158, 0.718)) | group("engine/oil_cap")
+oil_cap_grip = m_cover_grey(box(0.054, 0.015, 0.012) | move(-0.068, -1.158, 0.727)) | group("engine/oil_cap")
+
+# ==============================================================================
+# 6. #2 ENGINE OIL DIPSTICK (Manual p. 237-238 — Yellow T-Bar Right by Oil Cap!)
+# ==============================================================================
+_dip_path = bezier([(-0.095, -1.21, 0.34), (-0.092, -1.21, 0.54), (-0.072, -1.218, 0.708)], segs=12)
+dipstick_tube = m_gunmetal(tube(_dip_path, r=0.0055, segs=10)) | group("engine/dipstick")
+dipstick_collar = m_abarth_yel(cyl(0.009, 0.014, segs=14) | move(-0.072, -1.218, 0.714)) | group("engine/dipstick")
+# Authentic horizontal yellow T-bar / tab handle right in front of oil cap (matches photo!)
+dipstick_handle = m_abarth_yel(box(0.042, 0.011, 0.010) | bevel("all", 0.003, segs=1) | move(-0.072, -1.218, 0.724)) | group("engine/dipstick")
+
+# ==============================================================================
+# 7. GARRETT GT1446 TURBOCHARGER, CONTOURED HEAT SHIELD & DOWNPIPE (+X)
+# ==============================================================================
+_ex_r1 = bezier([(0.110, -1.21, 0.555), (0.175, -1.18, 0.555), (0.205, -1.10, 0.530)], segs=12)
+_ex_r2 = bezier([(0.110, -1.12, 0.555), (0.172, -1.11, 0.550), (0.205, -1.08, 0.530)], segs=12)
+_ex_r3 = bezier([(0.110, -1.03, 0.555), (0.172, -1.04, 0.550), (0.205, -1.06, 0.530)], segs=12)
+_ex_r4 = bezier([(0.110, -0.94, 0.555), (0.175, -0.97, 0.555), (0.205, -1.04, 0.530)], segs=12)
+turbo_manifold = m_bronze_hot([tube(_ex_r1, r=0.016, segs=12), tube(_ex_r2, r=0.016, segs=12), tube(_ex_r3, r=0.016, segs=12), tube(_ex_r4, r=0.016, segs=12)]) | group("engine/turbocharger")
+
+# Compressor snail housing (front, brushed cast aluminum)
+turbo_comp_scroll = m_mach_alu(torus(0.045, 0.025, segs=24, rings=14) | rot(90, 0, 0) | move(0.215, -1.205, 0.562)) | group("engine/turbocharger")
+turbo_comp_back = m_cast_alu(cyl(0.050, 0.026, segs=24, axis=y) | move(0.215, -1.188, 0.562)) | group("engine/turbocharger")
+turbo_comp_inlet = m_mach_alu(pipe(0.029, 0.023, 0.036, segs=20) | rot(90, 0, 0) | move(0.215, -1.238, 0.562)) | group("engine/turbocharger")
+turbo_comp_nut = m_stainless(cone(0.010, 0.005, 0.015, segs=14) | rot(90, 0, 0) | move(0.215, -1.230, 0.562)) | group("engine/turbocharger")
+
+# CHRA + Turbine + Contoured corrugated stainless/foil thermal heat shield (matches photo!)
+turbo_chra = m_cast_iron(cyl(0.033, 0.058, segs=20, axis=y) | move(0.215, -1.148, 0.562)) | group("engine/turbocharger")
+turbo_turb_scroll = m_bronze_hot(torus(0.042, 0.022, segs=24, rings=14) | rot(90, 0, 0) | move(0.215, -1.095, 0.562)) | group("engine/turbocharger")
+turbo_heatshield_arch = m_heatshield(cyl(0.068, 0.185, segs=20, axis=y) | scale(1.05, 1.0, 0.78) | move(0.195, -1.075, 0.592)) | group("engine/turbocharger")
+turbo_heatshield_ribs = m_bronze_hot([torus(0.062, 0.0055, segs=20, rings=8) | rot(90, 0, 0) | scale(1.05, 1.0, 0.78) | move(0.195, -1.140 + i * 0.032, 0.592) for i in range(5)]) | group("engine/turbocharger")
+
+# Pneumatic wastegate actuator & rod
+turbo_wastegate_can = m_brass(cyl(0.020, 0.044, segs=18, axis=y) | move(0.242, -1.205, 0.625)) | group("engine/turbocharger")
+turbo_wastegate_rod = m_stainless(cyl(0.004, 0.105, segs=10, axis=y) | move(0.238, -1.140, 0.614)) | group("engine/turbocharger")
+
+# Catalytic downpipe
+_downpipe_path = bezier([(0.215, -1.055, 0.555), (0.215, -0.955, 0.505), (0.195, -0.845, 0.365), (0.140, -0.730, 0.255)], segs=16)
+turbo_downpipe = m_stainless(tube(_downpipe_path, r=0.028, segs=16)) | group("engine/turbocharger")
+turbo_cat_body = m_bronze_hot(cyl(0.046, 0.130, segs=20) | rot(32, 12, 0) | move(0.205, -0.905, 0.435)) | group("engine/turbocharger")
+
+# ==============================================================================
+# 8. FRONT-CENTER RIBBED AIRBOX, FAT CORRUGATED BELLOWS, FMIC & INTAKE PLUMBING
+# ==============================================================================
+# Stock front-center stepped black airbox with distinctive vertical front cooling fins!
+airbox_base = m_plastic_dk(box(0.275, 0.170, 0.165) | bevel("top_rim", 0.012, segs=2) | move(-0.085, -1.485, 0.495)) | group("engine/intake_airbox")
+airbox_cap = m_cover_grey(box(0.215, 0.132, 0.056) | bevel("top_rim", 0.016, segs=2) | move(-0.095, -1.472, 0.592)) | group("engine/intake_airbox")
+# Distinctive vertical front fins visible right behind the red slam panel in the real photo!
+airbox_front_fins = m_cover_rib([box(0.007, 0.014, 0.072) | move(-0.200 + i * 0.0155, -1.572, 0.535) for i in range(15)]) | group("engine/intake_airbox")
+# Green MAF/sensor lock clip on left side of airbox (straight out of the real photo!)
+airbox_grn_clip = m_sensor_grn(box(0.016, 0.026, 0.028) | move(-0.228, -1.495, 0.578)) | group("engine/intake_airbox")
+airbox_snorkel = m_plastic_dk(box(0.115, 0.075, 0.044) | move(-0.095, -1.590, 0.568)) | group("engine/intake_airbox")
+
+# Fat ribbed corrugated black intake bellows sweeping diagonally from airbox into Garrett turbo!
+_intake_hose_path = bezier([
+  (-0.018, -1.462, 0.590),
+  ( 0.092, -1.428, 0.588),
+  ( 0.168, -1.365, 0.576),
+  ( 0.210, -1.300, 0.568),
+  ( 0.215, -1.242, 0.562)
+], segs=24)
+intake_hose = m_rubber(tube(_intake_hose_path, r=0.032, segs=18)) | group("engine/intake_airbox")
+intake_bellows = m_rubber([cyl(0.038, 0.008, segs=18, axis=x) | rot(0, 0, 32) | move(0.052 + i * 0.019, -1.434 + i * 0.013, 0.588 - i * 0.003) for i in range(7)]) | group("engine/intake_airbox")
+intake_clamp_1 = m_stainless(cyl(0.035, 0.011, segs=18, axis=x) | rot(0, 0, 18) | move(0.012, -1.452, 0.590)) | group("engine/intake_airbox")
+intake_clamp_2 = m_stainless(cyl(0.035, 0.011, segs=18, axis=y) | move(0.215, -1.250, 0.562)) | group("engine/intake_airbox")
+
+# Front-Mount Intercooler (FMIC) low behind front grille + charge pipes
+fmic_core = m_mach_alu(box(0.50, 0.050, 0.118) | move(0.0, -1.652, 0.298)) | group("engine/intake_airbox")
+fmic_tanks = m_cast_alu([box(0.052, 0.058, 0.124) | move(s * 0.275, -1.652, 0.298) for s in [-1, 1]]) | group("engine/intake_airbox")
+
+_hot_pipe = bezier([(0.215, -1.205, 0.512), (0.265, -1.31, 0.375), (0.290, -1.52, 0.315), (0.275, -1.64, 0.298)], segs=18)
+charge_pipe_hot = m_gunmetal(tube(_hot_pipe, r=0.020, segs=14)) | group("engine/intake_airbox")
+_cold_pipe = bezier([(-0.275, -1.64, 0.298), (-0.310, -1.48, 0.365), (-0.285, -1.32, 0.530), (-0.220, -1.24, 0.585)], segs=18)
+charge_pipe_cold = m_gunmetal(tube(_cold_pipe, r=0.021, segs=14)) | group("engine/intake_airbox")
+
+# Electronic Throttle Body, 4-Runner Cast Aluminum Intake Manifold & Fuel Rail (-X)
+intake_tb = m_mach_alu(cyl(0.031, 0.056, segs=18, axis=y) | move(-0.210, -1.205, 0.585)) | group("engine/intake_airbox")
+intake_plenum = m_cast_alu(cyl(0.037, 0.33, segs=20, axis=y) | move(-0.210, -1.025, 0.585)) | group("engine/intake_airbox")
+_in_runners = [
+  tube(bezier([(-0.205, -1.16 + i * 0.090, 0.585), (-0.160, -1.16 + i * 0.090, 0.608), (-0.110, -1.16 + i * 0.090, 0.578)], segs=10), r=0.016, segs=12)
+  for i in range(4)
+]
+intake_runners = m_cast_alu(_in_runners) | group("engine/intake_airbox")
+intake_fuel_rail = m_stainless(cyl(0.010, 0.34, segs=12, axis=y) | move(-0.140, -1.025, 0.620)) | group("engine/intake_airbox")
+intake_injectors = m_plastic_dk([cyl(0.008, 0.034, segs=10) | rot(0, -24, 0) | move(-0.132, -1.16 + i * 0.090, 0.602) for i in range(4)]) | group("engine/intake_airbox")
+
+# Organic dark rubber breather/PCV & heater hoses looping cleanly around the left of the engine cover (matches photo!)
+_pcv_hose_1 = bezier([(-0.085, -1.32, 0.640), (-0.235, -1.30, 0.645), (-0.265, -1.12, 0.635), (-0.180, -0.98, 0.635)], segs=16)
+_pcv_hose_2 = bezier([(-0.245, -1.49, 0.560), (-0.295, -1.34, 0.590), (-0.275, -1.16, 0.625), (-0.210, -0.84, 0.620)], segs=16)
+intake_breathers = m_rubber([tube(_pcv_hose_1, r=0.013, segs=10), tube(_pcv_hose_2, r=0.011, segs=10)]) | group("engine/intake_airbox")
+
+# ==============================================================================
+# 9. RADIATOR, DUAL 7-BLADE COOLING FANS & COOLANT HOSES
+# ==============================================================================
+rad_core = m_mach_alu(box(0.66, 0.032, 0.265) | move(0.0, -1.592, 0.455)) | group("engine/radiator")
+rad_tank_top = m_plastic_dk(box(0.69, 0.044, 0.030) | move(0.0, -1.592, 0.598)) | group("engine/radiator")
+rad_tank_bot = m_plastic_dk(box(0.69, 0.044, 0.030) | move(0.0, -1.592, 0.312)) | group("engine/radiator")
+rad_shroud = m_plastic_dk(box(0.65, 0.024, 0.255) | move(0.0, -1.564, 0.455)) | group("engine/radiator")
+rad_fan_rings = m_plastic_dk([pipe(0.114, 0.102, 0.022, segs=24) | rot(90, 0, 0) | move(s * 0.160, -1.548, 0.455) for s in [-1, 1]]) | group("engine/radiator")
+rad_fan_hubs = m_gunmetal([cyl(0.032, 0.026, segs=18, axis=y) | move(s * 0.160, -1.548, 0.455) for s in [-1, 1]]) | group("engine/radiator")
+rad_fan_blades_l = m_plastic_dk([box(0.068, 0.006, 0.019) | rot(24, 0, 0) | move(0.056, 0, 0) | rot(0, i * 51.4, 0) | move(0.160, -1.548, 0.455) for i in range(7)]) | group("engine/radiator")
+rad_fan_blades_r = m_plastic_dk([box(0.068, 0.006, 0.019) | rot(24, 0, 0) | move(0.056, 0, 0) | rot(0, i * 51.4, 0) | move(-0.160, -1.548, 0.455) for i in range(7)]) | group("engine/radiator")
+
+# Upper & lower coolant hoses routed organically along passenger side
+_rad_hose_up = bezier([(-0.088, -1.315, 0.602), (-0.235, -1.355, 0.625), (-0.295, -1.460, 0.618), (-0.285, -1.582, 0.596)], segs=16)
+_rad_hose_lo = bezier([(-0.082, -1.335, 0.362), (-0.195, -1.440, 0.338), (-0.255, -1.582, 0.328)], segs=14)
+rad_hoses = m_rubber([tube(_rad_hose_up, r=0.017, segs=12), tube(_rad_hose_lo, r=0.017, segs=12)]) | group("engine/radiator")
+_ac_line_hi = bezier([(-0.33, -1.55, 0.48), (-0.365, -1.25, 0.51), (-0.355, -0.82, 0.57), (-0.29, -0.68, 0.57)], segs=14)
+rad_ac_line = m_mach_alu(tube(_ac_line_hi, r=0.006, segs=8)) | group("engine/radiator")
+
+# ==============================================================================
+# 10. #1 WINDOW WASHER FLUID RESERVOIR (Larger Sculpted Tank + Bright Blue Cap!)
+# ==============================================================================
+_washer_poly = [(-0.465, -1.530), (-0.325, -1.545), (-0.295, -1.375), (-0.375, -1.275), (-0.465, -1.315)]
+washer_tank = m_tank_white(extrude2d(_washer_poly, 0.405, 0.615)) | group("engine/washer_tank")
+washer_top_mound = m_tank_white(box(0.125, 0.150, 0.032) | bevel("top_rim", 0.014, segs=2) | move(-0.392, -1.435, 0.620)) | group("engine/washer_tank")
+washer_neck = m_tank_white(cyl(0.025, 0.028, segs=20) | move(-0.402, -1.468, 0.640)) | group("engine/washer_tank")
+washer_cap = m_washer_blu(cyl(0.030, 0.016, segs=20) | move(-0.402, -1.468, 0.660)) | group("engine/washer_tank")
+washer_tab = m_washer_blu(box(0.022, 0.012, 0.008) | move(-0.376, -1.468, 0.660)) | group("engine/washer_tank")
+
+# ==============================================================================
+# 11. #4 ENGINE COOLANT EXPANSION TANK (Sculpted Creamy-White Stepped Tank +X)
+# ==============================================================================
+coolant_base = m_tank_cream(box(0.118, 0.165, 0.105) | bevel("all", 0.016, segs=2) | move(0.325, -1.165, 0.545)) | group("engine/coolant_tank")
+coolant_upper = m_tank_cream(box(0.092, 0.128, 0.078) | bevel("top_rim", 0.014, segs=2) | move(0.320, -1.145, 0.628)) | group("engine/coolant_tank")
+coolant_fluid_band = m_coolant_pk(box(0.120, 0.145, 0.030) | bevel("vertical", 0.014, segs=2) | move(0.325, -1.165, 0.555)) | group("engine/coolant_tank")
+coolant_neck = m_tank_cream(cyl(0.024, 0.024, segs=20) | move(0.312, -1.120, 0.674)) | group("engine/coolant_tank")
+coolant_cap = m_gunmetal(cyl(0.029, 0.016, segs=20) | move(0.312, -1.120, 0.692)) | group("engine/coolant_tank")
+coolant_cap_ears = m_stainless(box(0.064, 0.016, 0.007) | move(0.312, -1.120, 0.698)) | group("engine/coolant_tank")
+_coolant_bleed = bezier([(0.290, -1.23, 0.630), (0.285, -1.38, 0.615), (0.270, -1.58, 0.600)], segs=14)
+coolant_hose = m_rubber(tube(_coolant_bleed, r=0.006, segs=8)) | group("engine/coolant_tank")
+
+# ==============================================================================
+# 12. #5 BRAKE & CLUTCH FLUID RESERVOIR + VACUUM BOOSTER (US LHD Driver +X)
+# ==============================================================================
+brake_booster = m_bay_black(cyl(0.095, 0.070, segs=24, axis=y) | move(0.335, -0.720, 0.555)) | group("engine/brake_reservoir")
+brake_master = m_cast_alu(cyl(0.025, 0.102, segs=18, axis=y) | move(0.335, -0.790, 0.565)) | group("engine/brake_reservoir")
+brake_res_tank = m_tank_cream(box(0.092, 0.112, 0.086) | bevel("all", 0.012, segs=2) | move(0.335, -0.775, 0.648)) | group("engine/brake_reservoir")
+brake_res_cap = m_plastic_dk(cyl(0.024, 0.018, segs=18) | move(0.335, -0.775, 0.698)) | group("engine/brake_reservoir")
+_brake_lines = [tube(bezier([(0.310, -0.785 - i * 0.022, 0.565), (0.275, -0.785 - i * 0.022, 0.520), (0.275, -0.70, 0.440)], segs=10), r=0.0035, segs=8) for i in range(2)]
+brake_hardlines = m_stainless(_brake_lines) | group("engine/brake_reservoir")
+
+# ==============================================================================
+# 13. #6 12V BATTERY & JUMP-START GROUND STUD (Front-Right Inboard +X)
+#     Matches real photo: tucked between airbox and front-right fuse box!
+# ==============================================================================
+batt_tray = m_bay_black(box(0.165, 0.205, 0.016) | move(0.240, -1.430, 0.345)) | group("engine/battery")
+batt_case = m_plastic_dk(box(0.152, 0.192, 0.178) | bevel("top_rim", 0.008, segs=1) | move(0.240, -1.430, 0.442)) | group("engine/battery")
+batt_holddown = m_gunmetal(box(0.164, 0.024, 0.012) | move(0.240, -1.430, 0.535)) | group("engine/battery")
+batt_jbolts = m_stainless([cyl(0.004, 0.022, segs=8) | move(0.240 + s * 0.076, -1.430, 0.542) for s in [-1, 1]]) | group("engine/battery")
+batt_pos_cover = m_abarth_red(box(0.052, 0.054, 0.026) | bevel("top_rim", 0.005, segs=1) | move(0.205, -1.375, 0.544)) | group("engine/battery")
+_batt_pos_wire = bezier([(0.205, -1.360, 0.542), (0.310, -1.345, 0.545), (0.390, -1.375, 0.545)], segs=10)
+batt_pos_cable = m_abarth_red(tube(_batt_pos_wire, r=0.0065, segs=8)) | group("engine/battery")
+batt_neg_post = m_mach_alu(cyl(0.011, 0.022, segs=14) | move(0.285, -1.488, 0.540)) | group("engine/battery")
+_batt_neg_wire = bezier([(0.285, -1.488, 0.542), (0.335, -1.520, 0.560), (0.370, -1.545, 0.605)], segs=10)
+batt_neg_cable = m_rubber(tube(_batt_neg_wire, r=0.006, segs=8)) | group("engine/battery")
+batt_gnd_stud = m_copper(cyl(0.0065, 0.022, segs=10) | move(0.370, -1.545, 0.614)) | group("engine/battery")
+
+# ==============================================================================
+# 14. UNDERHOOD FUSE & RELAY BLOCK (F01-F52) — Large Slanted Front-Right Box!
+#     Matches real photo's iconic angled black relay box at front-right corner!
+# ==============================================================================
+fuse_box = m_plastic_dk(box(0.135, 0.210, 0.145) | bevel("top_rim", 0.012, segs=2) | rot(0, 0, -14) | move(0.415, -1.405, 0.538)) | group("engine/fuse_box")
+fuse_lid = m_fuse_lid(box(0.142, 0.218, 0.024) | bevel("top_rim", 0.008, segs=2) | rot(0, 0, -14) | move(0.415, -1.405, 0.614)) | group("engine/fuse_box")
+fuse_clips = m_gunmetal([box(0.012, 0.020, 0.026) | rot(0, 0, -14) | move(0.346, -1.435 + i * 0.075, 0.602) for i in range(2)]) | group("engine/fuse_box")
+_fuse_loom = bezier([(0.445, -1.30, 0.565), (0.468, -1.04, 0.590), (0.435, -0.76, 0.580)], segs=12)
+fuse_harness = m_rubber(tube(_fuse_loom, r=0.013, segs=10)) | group("engine/fuse_box")
+
+# Finned aluminum Magneti Marelli ECU/PCM tucked cleanly on passenger apron (-X)
+ecu_body = m_cast_alu(box(0.038, 0.155, 0.125) | move(-0.435, -1.020, 0.545)) | group("engine/fuse_box")
+ecu_fins = m_mach_alu([box(0.009, 0.140, 0.007) | move(-0.414, -1.020, 0.505 + i * 0.016) for i in range(6)]) | group("engine/fuse_box")
+ecu_plugs = m_plastic_dk([box(0.034, 0.050, 0.028) | move(-0.435, -1.055 + i * 0.070, 0.618) for i in range(2)]) | group("engine/fuse_box")
+_ecu_harness = bezier([(-0.435, -1.02, 0.630), (-0.430, -0.84, 0.625), (-0.365, -0.69, 0.605)], segs=12)
+ecu_loom = m_rubber(tube(_ecu_harness, r=0.011, segs=10)) | group("engine/fuse_box")
+
+# ==============================================================================
+# 15. HOOD SUPPORT PROP ROD (Manual p. 69 — Pivots upright on passenger side!)
+#     Stowed along front slam panel; Three.js pivots hood_prop_rod upright on open!
+# ==============================================================================
+# Straight prop rod with slight OEM bend starting at passenger pivot (-0.435, -1.555, 0.648)
+_rod_stowed = [(-0.435, -1.555, 0.648), (-0.28, -1.575, 0.652), (0.04, -1.602, 0.654), (0.24, -1.600, 0.652)]
+hood_prop_rod = m_brace_blk(tube(_rod_stowed, r=0.005, segs=10)) | group("engine/hood_rod")
+hood_rod_pad = m_rubber(cyl(0.0085, 0.092, segs=12, axis=x) | move(-0.04, -1.596, 0.654)) | group("engine/hood_rod")
+hood_rod_clip = m_abarth_yel(box(0.020, 0.016, 0.016) | move(0.18, -1.601, 0.652)) | group("engine/hood_rod")
+hood_rod_grommet = m_rubber(cyl(0.010, 0.016, segs=12) | move(-0.435, -1.555, 0.646)) | group("engine/hood_rod")

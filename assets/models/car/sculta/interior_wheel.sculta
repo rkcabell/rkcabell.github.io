@@ -1,0 +1,53 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth - Three-spoke leather steering wheel
+# Replaces scene.gltf interior_steering_wheel_part05: same centre, rake and 369 mm diameter
+# Reference: photo of the Abarth wheel supplied by the owner (all-leather rim, no centre stripe)
+# Built flat facing +Z (driver's view, +X right), then raked 16.7 degrees and placed
+# Colours here are previews only: carinterior.js swaps every int_* material for a textured one.
+# ==============================================================================
+def c(g) = g | rot(90, 0, 0)
+def m_soft(g)   = g | mat("int_soft",   color=(0.10, 0.10, 0.105), metallic=0.0, roughness=0.80)
+def m_leather(g)= g | mat("int_leather",color=(0.09, 0.09, 0.095), metallic=0.0, roughness=0.55)
+def m_plastic(g)= g | mat("int_plastic",color=(0.07, 0.07, 0.075), metallic=0.0, roughness=0.65)
+def m_gloss(g)  = g | mat("int_gloss",  color=(0.03, 0.03, 0.035), metallic=0.0, roughness=0.15)
+def m_trim(g)   = g | mat("int_trim",   color=(0.16, 0.165, 0.175), metallic=0.4, roughness=0.40)
+def m_silver(g) = g | mat("int_silver", color=(0.72, 0.73, 0.75), metallic=0.8, roughness=0.32)
+def m_chrome(g) = g | mat("int_chrome", color=(0.90, 0.91, 0.93), metallic=1.0, roughness=0.10)
+def m_red(g)    = g | mat("int_red",    color=(0.75, 0.05, 0.06), metallic=0.0, roughness=0.45)
+def m_dark(g)   = g | mat("int_dark",   color=(0.015, 0.015, 0.017), metallic=0.0, roughness=0.95)
+def w(g) = g | rot(73.3, 0, 0) | rot(0, 0, 180) | move(0.343, -0.054, 0.792)
+
+# Leather rim; carinterior.js adds the thumb swells, perforations, seams and red cross-stitch
+wheel_rim = m_leather(w(torus(0.1660, 0.0185, segs=96, rings=28))) | group("interior/wheel")
+
+# Airbag cover: wide grained dome with a flat recess for the badge
+wheel_hub = m_leather(w(revolve([(0, 0.0055), (0.0375, 0.0055), (0.0385, 0.0080), (0.0470, 0.0078), (0.0560, 0.0050), (0.0640, -0.0005), (0.0700, -0.0085), (0.0735, -0.0190), (0.0740, -0.0340), (0, -0.0340)], segs=80))) | group("interior/wheel")
+wheel_hub_plate = m_plastic(w(cyl(0.0376, 0.0020, segs=64) | move(0, 0, 0.0056))) | group("interior/wheel")
+wheel_hub_back = m_plastic(w(cone(0.046, 0.066, 0.036, segs=48) | move(0, 0, -0.050))) | group("interior/wheel")
+
+# Chrome badge surround: a square with bulging sides
+def sg(v) = v / max(abs(v), 0.000001)
+def sq(a, b, n) = [(a * sg(cos(2 * pi * i / 64 + 0.01)) * pow(abs(cos(2 * pi * i / 64 + 0.01)), 2 / n), b * sg(sin(2 * pi * i / 64 + 0.01)) * pow(abs(sin(2 * pi * i / 64 + 0.01)), 2 / n)) for i in range(64)]
+wheel_badge_rim = m_chrome(w(loft([(0.0060, sq(0.0300, 0.0312, 2.7)), (0.0095, sq(0.0295, 0.0307, 2.7)), (0.0118, sq(0.0268, 0.0280, 2.7))]))) | group("interior/wheel")
+
+# Side spokes: satin frame, thick on top, thin below, sweeping up to the hub
+_side = [(0.060, 0.0530), (0.080, 0.0475), (0.110, 0.0375), (0.146, 0.0305), (0.153, 0.0270), (0.1545, 0.0210), (0.1545, -0.0030), (0.152, -0.0080), (0.146, -0.0100), (0.110, -0.0145), (0.060, -0.0200)]
+_win  = [(0.064, 0.0350), (0.084, 0.0330), (0.137, 0.0225), (0.1425, 0.0180), (0.1430, 0.0020), (0.1395, -0.0015), (0.084, -0.0055), (0.064, -0.0055)]
+_frame = extrude2d(_side, -0.024, -0.009) | cut(extrude2d(_win, -0.030, 0.0))
+wheel_spoke_trim = m_silver(w(_frame | mirror(x))) | group("interior/wheel")
+_pod = extrude2d(_win, -0.0225, -0.0125)
+wheel_spoke_pods = m_gloss(w(_pod | mirror(x))) | group("interior/wheel")
+
+# Two columns of three keys a side, plus the phone bar under the left spoke
+def key(x, y, sx, sy) = box(sx, sy, 0.004) | bevel(top_rim, 0.0008) | rot(0, 0, 0 - 7) | move(x, y, -0.0118)
+_keys = [key(0.0905, 0.0140, 0.0255, 0.0285), key(0.1220, 0.0105, 0.0270, 0.0235)]
+_phone = box(0.064, 0.0160, 0.008) | bevel(vertical, 0.004, segs=2) | move(-0.106, -0.0275, -0.0160)
+wheel_keys = m_soft(w([k | mirror(x) for k in _keys] + [_phone])) | group("interior/wheel")
+
+# Split lower spoke: two legs meeting in a satin web
+_low  = [(-0.0440, -0.0600), (0.0440, -0.0600), (0.0365, -0.1000), (0.0285, -0.1450), (0.0230, -0.1530), (-0.0230, -0.1530), (-0.0285, -0.1450), (-0.0365, -0.1000)]
+_lowh = [(-0.0270, -0.0560), (0.0270, -0.0560), (0.0190, -0.1000), (0.0125, -0.1180), (-0.0125, -0.1180), (-0.0190, -0.1000)]
+_dish = [(-0.0125, -0.1170), (0.0125, -0.1170), (0.0165, -0.1395), (0.0140, -0.1430), (-0.0140, -0.1430), (-0.0165, -0.1395)]
+wheel_lower_trim = m_silver(w(extrude2d(_low, -0.024, -0.010) | cut(extrude2d(_lowh, -0.030, 0.0)) | cut(extrude2d(_dish, -0.0150, 0.0)))) | group("interior/wheel")
+_back = extrude2d(_side, -0.032, -0.0238)
+wheel_backbone = m_plastic(w([_back | mirror(x), extrude2d(_low, -0.032, -0.0238)])) | group("interior/wheel")

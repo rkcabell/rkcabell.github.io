@@ -1,0 +1,68 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth - Storage behind and between the seats, movable cupholder, seat rails
+# Reference: owner's manual p.61 (seat side compartment, back trim storage compartment) and p.64-65
+# (cupholders), and a torquenews.com photo of the trim behind the passenger seat.
+# There is a back trim compartment behind each seat (owner's own car; the manual draws only the
+# passenger's). The driver's is assumed to match the passenger's. Sizes and depths are estimates.
+# Authored in car coordinates (x = left/driver, y = up from ground, z = front, metres);
+# c() turns that into Sculta Z-up so the exported GLB lands back on the same numbers.
+# Parts in the *_lid and cupholder groups are drawn around their own hinge or base at the origin;
+# carinterior.js places and moves them.
+# ==============================================================================
+def c(g) = g | rot(90, 0, 0)
+def m_soft(g)   = g | mat("int_soft",   color=(0.10, 0.10, 0.105), metallic=0.0, roughness=0.80)
+def m_leather(g)= g | mat("int_leather",color=(0.09, 0.09, 0.095), metallic=0.0, roughness=0.55)
+def m_plastic(g)= g | mat("int_plastic",color=(0.07, 0.07, 0.075), metallic=0.0, roughness=0.65)
+def m_gloss(g)  = g | mat("int_gloss",  color=(0.03, 0.03, 0.035), metallic=0.0, roughness=0.15)
+def m_trim(g)   = g | mat("int_trim",   color=(0.16, 0.165, 0.175), metallic=0.4, roughness=0.40)
+def m_silver(g) = g | mat("int_silver", color=(0.72, 0.73, 0.75), metallic=0.8, roughness=0.32)
+def m_red(g)    = g | mat("int_red",    color=(0.75, 0.05, 0.06), metallic=0.0, roughness=0.45)
+def m_dark(g)   = g | mat("int_dark",   color=(0.015, 0.015, 0.017), metallic=0.0, roughness=0.95)
+def m_carpet(g) = g | mat("int_carpet", color=(0.12, 0.12, 0.13), metallic=0.0, roughness=1.0)
+
+# Rounded rectangle, counter-clockwise, centred on the origin
+def rr(w, h, r) = [((w / 2 - r) * cos((floor(i / 8) + 0.5) * pi / 2) * 1.41421356 + r * cos((i - floor(i / 8)) * pi / 14), (h / 2 - r) * sin((floor(i / 8) + 0.5) * pi / 2) * 1.41421356 + r * sin((i - floor(i / 8)) * pi / 14)) for i in range(32)]
+
+# ---- Back trim compartment: set into the bulkhead (z -0.729), opening 230 x 190 mm ----
+def cub(g) = c(g | move(-0.335, 0.455, 0)) | mirror(x)
+cubby_frame = m_soft(cub(extrude2d(rr(0.262, 0.222, 0.036), -0.7460, -0.7220, holes=[rr(0.230, 0.190, 0.026)]))) | group("interior/cubby")
+cubby_walls = m_carpet(cub(extrude2d(rr(0.240, 0.200, 0.030), -0.8700, -0.7300, holes=[rr(0.232, 0.192, 0.026)]))) | group("interior/cubby")
+cubby_back  = m_carpet(cub(extrude2d(rr(0.240, 0.200, 0.030), -0.8740, -0.8690))) | group("interior/cubby")
+# Carpet pocket across the lower half, standing off the back wall, with a bound edge
+cubby_pocket = m_carpet(cub(sheet([[(-0.1140 + 0.228 * i / 16, -0.0920, -0.8000 + 0.004 * cos(pi * (i - 8) / 16)) for i in range(17)], [(-0.1140 + 0.228 * i / 16, -0.0500, -0.7960 + 0.012 * cos(pi * (i - 8) / 16)) for i in range(17)], [(-0.1140 + 0.228 * i / 16, 0.0020, -0.8000 + 0.020 * cos(pi * (i - 8) / 16)) for i in range(17)]], t=0.004))) | group("interior/cubby")
+cubby_pocket_hem = m_leather(cub(tube([(-0.1140 + 0.228 * i / 16, 0.0040, -0.8000 + 0.020 * cos(pi * (i - 8) / 16)) for i in range(17)], r=0.0034, segs=10))) | group("interior/cubby")
+
+# Lid, hinged along its bottom edge; carinterior.js makes the driver's side copy
+# Pocket for the pull, cut 6 mm into the outer face
+def latch(w, h) = extrude2d(rr(w, h, 0.004), 0.0030, 0.0200)
+cubby_lid_panel = m_soft(c(extrude2d(rr(0.226, 0.186, 0.025), 0.0, 0.0085) | cut(latch(0.036, 0.026) | move(0, 0.030, 0)) | move(0, 0.0935, 0))) | group("cubby_lid")
+cubby_lid_liner = m_plastic(c(extrude2d(rr(0.206, 0.166, 0.020), -0.0040, 0.0004) | move(0, 0.0935, 0))) | group("cubby_lid")
+cubby_lid_latch = m_gloss(c(box(0.0300, 0.0070, 0.0044) | bevel(all, 0.0010) | move(0, 0.1315, 0.0056))) | group("cubby_lid")
+
+# ---- Seat side compartment (glovebox), on the sloping tower between the seats ----
+# Drawn flat, then leaned back 31.2 degrees onto the slope of scene.gltf interior_part05
+def glo(g) = c(g | rot(-31.2, 0, 0) | move(0, 0.7270, -0.6560))
+glove_housing = m_soft(glo(extrude2d(rr(0.176, 0.204, 0.022), -0.0500, 0.0120, holes=[rr(0.138, 0.152, 0.010)]))) | group("interior/glovebox")
+glove_walls = m_carpet(glo(extrude2d(rr(0.146, 0.160, 0.012), -0.0950, 0.0020, holes=[rr(0.1382, 0.1522, 0.010)]))) | group("interior/glovebox")
+glove_floor = m_carpet(glo(extrude2d(rr(0.146, 0.160, 0.012), -0.0980, -0.0940))) | group("interior/glovebox")
+glove_striker = m_silver(glo(box(0.0200, 0.0030, 0.0080) | move(-0.018, 0.0740, 0.0030))) | group("interior/glovebox")
+
+glove_lid_panel = m_soft(c(extrude2d(rr(0.134, 0.148, 0.009), 0.0, 0.0090) | cut(latch(0.032, 0.026) | move(-0.018, 0.046, 0)) | cut(cyl(0.0074, 0.030, segs=32) | move(0.026, 0.040, 0)) | move(0, 0.0745, 0))) | group("glove_lid")
+glove_lid_liner = m_plastic(c(extrude2d(rr(0.118, 0.132, 0.008), -0.0050, 0.0004) | cut(cyl(0.0060, 0.030, segs=32) | move(0.026, 0.040, 0)) | move(0, 0.0745, 0))) | group("glove_lid")
+glove_lid_handle = m_gloss(c(box(0.0260, 0.0080, 0.0044) | bevel(all, 0.0010) | move(-0.018, 0.1285, 0.0058))) | group("glove_lid")
+glove_lid_key = m_silver(c([pipe(0.0075, 0.0056, 0.0110, segs=36) | move(0.026, 0.1145, 0.0045), cyl(0.0057, 0.0060, segs=32) | cut(box(0.0016, 0.0075, 0.0100) | move(0, 0, 0.0030)) | move(0.026, 0.1145, 0.0050)])) | group("glove_lid")
+
+# ---- Movable cupholder: ribbed cup on a curved foot that plugs into a slot ----
+# Origin at the middle of the cup's base; the plug is 50 mm to the driver's side
+_cup = revolve([(0.0310, 0.0), (0.0335, 0.0), (0.0400, 0.0660), (0.0425, 0.0680), (0.0425, 0.0720), (0.0372, 0.0720), (0.0368, 0.0660), (0.0305, 0.0040), (0.0, 0.0040), (0.0, 0.0), (0.0310, 0.0)], segs=56)
+_win = box(0.0220, 0.0300, 0.0360) | bevel(all, 0.0020)
+cup_body = m_plastic(_cup | cut([_win | move(0.036, 0, 0.0350) | rot(0, 0, 45 + 90 * i) for i in range(4)])) | group("cupholder")
+cup_grips = m_soft([box(0.0100, 0.0120, 0.0030) | rot(0, 24, 0) | move(0.0330, 0, 0.0600) | rot(0, 0, 90 * i) for i in range(4)]) | group("cupholder")
+cup_foot = m_plastic(c([sweep([(-0.0100, -0.0035), (0.0100, -0.0035), (0.0100, 0.0035), (-0.0100, 0.0035)], bezier([(0.0200, 0.0030, 0), (0.0420, 0.0020, 0), (0.0500, -0.0020, 0), (0.0500, -0.0160, 0)], segs=14)), box(0.0068, 0.0260, 0.0200, at=(0.0500, -0.0270, 0))])) | group("cupholder")
+# A second, fixed one sits beside it between the seats: carinterior.js makes that copy, turned half round.
+# Slots: passenger side of the console, and a pair on the centreline behind the armrest
+cup_mounts = m_soft(c([box(0.0340, 0.0300, 0.0540) | bevel(all, 0.0040, segs=2) | move(-0.1240, 0.4470, 0.0200), box(0.0360, 0.0240, 0.0480) | bevel(all, 0.0040, segs=2) | move(0, 0.5050, -0.4970)])) | group("interior/console")
+cup_slots = m_dark(c([box(0.0100, 0.0010, 0.0240, at=(-0.1260, 0.4621, 0.0200)), box(0.0220, 0.0010, 0.0280, at=(0, 0.5171, -0.4970))])) | group("interior/console")
+
+# ---- Seat rails, seen when a seat is slid forward ----
+seat_rails = m_trim(c([box(0.0260, 0.0120, 0.5400) | bevel(all, 0.0020) | move(x, 0.1920, -0.2250) for x in [0.200, 0.490, -0.200, -0.490]])) | group("interior/rails")

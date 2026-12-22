@@ -1,0 +1,35 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth - Door hardware: release lever, lock, window switches, speaker
+# The sculpted door card these sit on is a smooth height field built in carinterior.js
+# (buildDoorCard), which uses the same positions.
+# Reference: owner's manual p.12 and photos of a 2017 US Abarth
+# Authored in car coordinates (x = left/driver, y = up from ground, z = front, metres);
+# c() turns that into Sculta Z-up so the exported GLB lands back on the same numbers.
+# Colours here are previews only: carinterior.js swaps every int_* material for a textured one.
+# Built on the driver's door (+x); mirror(x) adds the passenger door.
+# ==============================================================================
+def c(g) = g | rot(90, 0, 0)
+def m_soft(g)   = g | mat("int_soft",   color=(0.10, 0.10, 0.105), metallic=0.0, roughness=0.80)
+def m_leather(g)= g | mat("int_leather",color=(0.09, 0.09, 0.095), metallic=0.0, roughness=0.55)
+def m_plastic(g)= g | mat("int_plastic",color=(0.07, 0.07, 0.075), metallic=0.0, roughness=0.65)
+def m_gloss(g)  = g | mat("int_gloss",  color=(0.03, 0.03, 0.035), metallic=0.0, roughness=0.15)
+def m_trim(g)   = g | mat("int_trim",   color=(0.16, 0.165, 0.175), metallic=0.4, roughness=0.40)
+def m_silver(g) = g | mat("int_silver", color=(0.72, 0.73, 0.75), metallic=0.8, roughness=0.32)
+def m_red(g)    = g | mat("int_red",    color=(0.75, 0.05, 0.06), metallic=0.0, roughness=0.45)
+def m_dark(g)   = g | mat("int_dark",   color=(0.015, 0.015, 0.017), metallic=0.0, roughness=0.95)
+
+# Lies in the almond recess; the recess floor is at x = 0.655 here
+_lev  = [cyl(1, 0.007, segs=64, axis=x) | scale(1, 0.0085, 0.050) | rot(5, 0, 0) | move(0.6455, 0.7690, 0.040), cyl(0.0060, 0.012, segs=24, axis=x) | move(0.6510, 0.7660, 0.074)]
+_lock = box(0.005, 0.0110, 0.0140) | bevel(all, 0.0012) | rot(5, 0, 0) | rot(0, -7, 0) | move(0.6520, 0.7870, -0.010)
+door_lever = m_silver(c(_lev | mirror(x))) | group("interior/doors")
+door_lock  = m_red(c(_lock | mirror(x))) | group("interior/doors")
+
+# Window switches on the leaf-shaped panel: two for the driver, one for the passenger
+def sw(y, z, px) = box(0.007, 0.0130, 0.0240) | bevel(all, 0.0012) | rot(24, 0, 0) | rot(0, -7, 0) | move(px, y, z)
+_sw1  = sw(0.6080, 0.080, 0.6225)
+_sw2  = sw(0.5930, 0.046, 0.6270)
+door_switches = m_gloss(c([_sw1 | mirror(x), _sw2])) | group("interior/doors")
+
+# Bose door speaker rim, flush with its raised pad
+_spr  = pipe(0.0850, 0.0800, 0.008, segs=72) | rot(0, 83, 0) | move(0.6390, 0.415, 0.080)
+door_speaker_rim = m_trim(c(_spr | mirror(x))) | group("interior/doors")

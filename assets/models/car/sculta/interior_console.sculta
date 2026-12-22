@@ -1,0 +1,71 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth - Centre console with the automatic transmission selector
+# Wraps scene.gltf interior_part05; replaces interior_handle01 (shifter) and interior_handle02 (handbrake)
+# Reference: owner's manual p.12 and p.158 (selector, boot, P-R-N-D-M window)
+# Reference: owner's manual p.11-12, p.77 and photos of a 2017 US Abarth
+# Authored in car coordinates (x = left/driver, y = up from ground, z = front, metres);
+# c() turns that into Sculta Z-up so the exported GLB lands back on the same numbers.
+# Parts that sit flat on the deck skip c() and use Sculta axes: (x, -z, y).
+# ==============================================================================
+def c(g) = g | rot(90, 0, 0)
+def m_soft(g)   = g | mat("int_soft",   color=(0.10, 0.10, 0.105), metallic=0.0, roughness=0.80)
+def m_leather(g)= g | mat("int_leather",color=(0.09, 0.09, 0.095), metallic=0.0, roughness=0.55)
+def m_plastic(g)= g | mat("int_plastic",color=(0.07, 0.07, 0.075), metallic=0.0, roughness=0.65)
+def m_gloss(g)  = g | mat("int_gloss",  color=(0.03, 0.03, 0.035), metallic=0.0, roughness=0.15)
+def m_trim(g)   = g | mat("int_trim",   color=(0.16, 0.165, 0.175), metallic=0.4, roughness=0.40)
+def m_silver(g) = g | mat("int_silver", color=(0.72, 0.73, 0.75), metallic=0.8, roughness=0.32)
+def m_red(g)    = g | mat("int_red",    color=(0.75, 0.05, 0.06), metallic=0.0, roughness=0.45)
+def m_dark(g)   = g | mat("int_dark",   color=(0.015, 0.015, 0.017), metallic=0.0, roughness=0.95)
+
+def sec(z, y, t) = (z, [(-0.098, 0.190), (0.098, 0.190), (0.099, y - 0.085), (t, y - 0.030), (t, y - 0.008), (t - 0.008, y), (-(t - 0.008), y), (-t, y - 0.008), (-t, y - 0.030), (-0.099, y - 0.085)])
+# Open storage bay under the climate panel, cut into the slope
+_bay = c(box(0.164, 0.066, 0.170, at=(0, 0.612, 0.095)))
+console_body = m_soft(c(loft([sec(-0.535, 0.500, 0.112), sec(-0.300, 0.497, 0.114), sec(-0.040, 0.497, 0.114), sec(0.005, 0.508, 0.114), sec(0.050, 0.549, 0.112), sec(0.100, 0.620, 0.110), sec(0.150, 0.690, 0.108), sec(0.215, 0.712, 0.106)])) | cut(_bay)) | group("interior/console")
+
+# Sloping legs from the climate panel to the deck, with the open tray between them
+def leg(s) = tube(bezier([(s * 0.104, 0.705, 0.148), (s * 0.107, 0.655, 0.120), (s * 0.108, 0.585, 0.072), (s * 0.108, 0.520, 0.012), (s * 0.106, 0.499, -0.050)], segs=28), r=0.0085, segs=16)
+console_legs = m_trim(c([leg(1), leg(-1)])) | group("interior/console")
+
+# Inside the bay: shelf and divider, then the port panel on the passenger side
+# (SD slot with the navigation card, two stacked USB ports, AUX)
+bay_lining = m_dark(c([box(0.1636, 0.0650, 0.002, at=(0, 0.612, 0.1788)), box(0.1636, 0.002, 0.100, at=(0, 0.5802, 0.1290))])) | group("interior/console")
+bay_shelf = m_dark(c([box(0.0960, 0.0035, 0.088) | move(0.0335, 0.6090, 0.1350), box(0.0960, 0.0065, 0.004) | move(0.0335, 0.6105, 0.0920), box(0.0035, 0.0655, 0.080) | move(-0.0150, 0.6120, 0.1390)])) | group("interior/console")
+bay_fascia = m_gloss(c(box(0.0650, 0.0655, 0.050) | move(-0.0495, 0.6120, 0.1530))) | group("interior/console")
+_usb = [(-0.036, 0.5955), (-0.036, 0.6105)]
+bay_usb_shell = m_silver(c([box(0.0165, 0.0085, 0.004) | cut(box(0.0138, 0.0058, 0.010)) | move(x, y, 0.1272) for (x, y) in _usb])) | group("interior/console")
+bay_usb_tongue = m_plastic(c([box(0.0118, 0.0018, 0.003) | move(x, y + 0.0012, 0.1272) for (x, y) in _usb])) | group("interior/console")
+bay_aux = m_silver(c(pipe(0.0050, 0.0030, 0.004, segs=28) | move(-0.0645, 0.6030, 0.1272))) | group("interior/console")
+bay_sd_slot = m_trim(c(box(0.0290, 0.0060, 0.003) | cut(box(0.0252, 0.0030, 0.010)) | move(-0.0495, 0.6300, 0.1272))) | group("interior/console")
+nav_card = c(box(0.0240, 0.0021, 0.032) | move(-0.0495, 0.6300, 0.1310)) | mat("int_card", color=(0.10, 0.17, 0.36), metallic=0.0, roughness=0.45) | group("interior/console")
+
+# Automatic selector: satin plate with a round well, gear window on the driver's side of the boot,
+# ball knob with the release button on top, SPORT toggle behind (manual p.158 and p.163)
+_sx = 0.012
+_sy = 0.062
+def ring(rx, ry, cx, n) = [(cx + rx * cos(2 * pi * i / n), ry * sin(2 * pi * i / n)) for i in range(n)]
+shift_bezel = m_silver(extrude2d([(-0.052, -0.066), (0.052, -0.066), (0.062, -0.040), (0.064, 0.000), (0.060, 0.050), (0.050, 0.078), (-0.050, 0.078), (-0.060, 0.050), (-0.064, 0.000), (-0.062, -0.040)], 0.494, 0.5035, holes=[ring(0.053, 0.053, 0, 56)]) | bevel(top_rim, 0.0015) | move(_sx, _sy, 0)) | group("interior/shifter")
+shift_well = m_plastic(extrude2d(ring(0.0528, 0.0528, 0, 56), 0.494, 0.4995) | move(_sx, _sy, 0)) | group("interior/shifter")
+shift_boot = m_leather(loft([(0.498, ring(0.0330, 0.0440, -0.013, 28)), (0.510, ring(0.0300, 0.0390, -0.012, 28)), (0.524, ring(0.0210, 0.0270, -0.006, 28)), (0.542, ring(0.0160, 0.0180, -0.002, 28)), (0.562, ring(0.0120, 0.0125, 0, 28))]) | move(_sx, _sy, 0)) | group("interior/shifter")
+def onstick(g) = g | rot(-5, 0, 0) | move(_sx, _sy, 0.556)
+shift_collar = m_silver(onstick(cyl(0.0125, 0.007, segs=32) | move(0, 0, 0.005))) | group("interior/shifter")
+shift_knob = m_leather(onstick(revolve([(0, 0.008), (0.0115, 0.009), (0.0130, 0.020), (0.0165, 0.032), (0.0225, 0.043), (0.0255, 0.055), (0.0240, 0.067), (0.0180, 0.076), (0, 0.078)], segs=44))) | group("interior/shifter")
+shift_cap = m_silver(onstick(revolve([(0, 0.0750), (0.0165, 0.0750), (0.0178, 0.0765), (0.0140, 0.0795), (0, 0.0808)], segs=44))) | group("interior/shifter")
+shift_button = m_gloss(onstick(box(0.013, 0.016, 0.006) | bevel(vertical, 0.004, segs=3) | move(0, -0.004, 0.0800))) | group("interior/shifter")
+sport_switch = m_gloss(box(0.026, 0.010, 0.006) | bevel(vertical, 0.002) | move(_sx, _sy + 0.066, 0.5045)) | group("interior/shifter")
+
+# Infotainment commander: rotary knob, volume knob, five buttons on a raised pad
+cmd_pad = m_gloss(box(0.092, 0.104, 0.008) | bevel(vertical, 0.012, segs=3) | move(0.012, 0.198, 0.4995)) | group("interior/console")
+cmd_ring = m_silver([pipe(0.0250, 0.0215, 0.010, segs=56) | move(0.012, 0.186, 0.5060), pipe(0.0120, 0.0098, 0.010, segs=36) | move(-0.012, 0.230, 0.5060)]) | group("interior/console")
+cmd_knob = m_plastic([cyl(0.0205, 0.022, segs=56) | bevel(top_rim, 0.002) | move(0.012, 0.186, 0.5130), cyl(0.0096, 0.018, segs=36) | move(-0.012, 0.230, 0.5110)]) | group("interior/console")
+cmd_knob_cap = m_silver([pipe(0.0206, 0.0170, 0.002, segs=56) | move(0.012, 0.186, 0.5245)]) | group("interior/console")
+cmd_buttons = m_plastic([box(0.014, 0.010, 0.004) | bevel(vertical, 0.002) | move(x, y, 0.5045) for (x, y) in [(-0.024, 0.176), (-0.024, 0.196), (0.048, 0.176), (0.048, 0.196), (0.030, 0.228)]]) | group("interior/console")
+
+# Padded armrest lid (the slots for the movable cupholder are in interior_storage.sculta)
+console_armrest = m_leather(box(0.158, 0.205, 0.026) | bevel(vertical, 0.014, segs=4) | bevel(top_rim, 0.007, segs=3) | move(0.012, 0.368, 0.508)) | group("interior/console")
+
+# Handbrake on the passenger side: gaiter, leather grip, satin button
+_hb = [(-0.083, 0.300, 0.500), (-0.083, 0.170, 0.556), (-0.083, 0.040, 0.604)]
+brake_grip = m_leather(tube([(-0.083, 0.185, 0.550), (-0.083, 0.060, 0.597)], r=0.0135, segs=28)) | group("interior/handbrake")
+brake_neck = m_plastic(tube([(-0.083, 0.260, 0.518), (-0.083, 0.184, 0.5505)], r=0.0110, segs=24)) | group("interior/handbrake")
+brake_button = m_silver(tube([(-0.083, 0.061, 0.5966), (-0.083, 0.046, 0.6023)], r=0.0100, segs=28)) | group("interior/handbrake")
+brake_gaiter = m_leather(sweep([(0.024 * cos(2 * pi * i / 20), 0.020 * sin(2 * pi * i / 20)) for i in range(20)], [(-0.083, 0.300, 0.492), (-0.083, 0.255, 0.516), (-0.083, 0.215, 0.536), (-0.083, 0.180, 0.552)], scale_end=0.70)) | group("interior/handbrake")

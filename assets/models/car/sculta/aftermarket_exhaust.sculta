@@ -1,0 +1,28 @@
+# ==============================================================================
+# Aftermarket blued titanium exhaust tips
+# Follows the Three Hundred Muffler Tail Finisher Titanium Tail (THAB5305) for the Abarth 124 Spider:
+# four slash-cut sleeves clamped over the stock tips, which stay (suspension_abarth.sculta).
+# No sizes are published. 56 mm outside is what fits over the 51 mm stock tips at their 60 mm spacing;
+# length and slash angle are read off the photos. The heat colours are painted in aftermarket.js.
+# Coordinate system: Sculta Z-up, -Y = front, +X = driver/left, Z = 0 ground
+# ==============================================================================
+def m_ti(g) = g | mat("blued_titanium", color=(0.70, 0.67, 0.63), metallic=1.0, roughness=0.18)
+def m_soot(g) = g | mat("tip_bore", color=(0.05, 0.05, 0.055), metallic=0.3, roughness=0.8)
+def m_bolt(g) = g | mat("bolt_steel", color=(0.7, 0.7, 0.72), metallic=0.85, roughness=0.3)
+
+tip_l0 = m_ti((pipe(0.028, 0.0263, 0.132, segs=72) | rot(90, 0, 0) | move(0.446, 1.9800, 0.284)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(0.446, 2.026, 0.284))) | group("aftermarket/exhaust")
+tip_rim_l0 = m_ti(torus(0.026600000000000002, 0.0016, segs=72, rings=12) | scale(1, 1.0515, 1) | rot(72, 0, 0) | move(0.446, 2.026, 0.284)) | group("aftermarket/exhaust")
+tip_bore_l0 = m_soot((pipe(0.0264, 0.0259, 0.132, segs=48) | rot(90, 0, 0) | move(0.446, 1.9780, 0.284)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(0.446, 2.026, 0.284))) | group("aftermarket/exhaust")
+tip_screw_l0 = m_bolt(cyl(0.0032, 0.005, segs=20) | move(0.446, 1.9280, 0.2544)) | group("aftermarket/exhaust")
+tip_l1 = m_ti((pipe(0.028, 0.0263, 0.132, segs=72) | rot(90, 0, 0) | move(0.506, 1.9540, 0.282)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(0.506, 2.0, 0.282))) | group("aftermarket/exhaust")
+tip_rim_l1 = m_ti(torus(0.026600000000000002, 0.0016, segs=72, rings=12) | scale(1, 1.0515, 1) | rot(72, 0, 0) | move(0.506, 2.0, 0.282)) | group("aftermarket/exhaust")
+tip_bore_l1 = m_soot((pipe(0.0264, 0.0259, 0.132, segs=48) | rot(90, 0, 0) | move(0.506, 1.9520, 0.282)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(0.506, 2.0, 0.282))) | group("aftermarket/exhaust")
+tip_screw_l1 = m_bolt(cyl(0.0032, 0.005, segs=20) | move(0.506, 1.9020, 0.2524)) | group("aftermarket/exhaust")
+tip_r0 = m_ti((pipe(0.028, 0.0263, 0.132, segs=72) | rot(90, 0, 0) | move(-0.446, 1.9800, 0.284)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(-0.446, 2.026, 0.284))) | group("aftermarket/exhaust")
+tip_rim_r0 = m_ti(torus(0.026600000000000002, 0.0016, segs=72, rings=12) | scale(1, 1.0515, 1) | rot(72, 0, 0) | move(-0.446, 2.026, 0.284)) | group("aftermarket/exhaust")
+tip_bore_r0 = m_soot((pipe(0.0264, 0.0259, 0.132, segs=48) | rot(90, 0, 0) | move(-0.446, 1.9780, 0.284)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(-0.446, 2.026, 0.284))) | group("aftermarket/exhaust")
+tip_screw_r0 = m_bolt(cyl(0.0032, 0.005, segs=20) | move(-0.446, 1.9280, 0.2544)) | group("aftermarket/exhaust")
+tip_r1 = m_ti((pipe(0.028, 0.0263, 0.132, segs=72) | rot(90, 0, 0) | move(-0.506, 1.9540, 0.282)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(-0.506, 2.0, 0.282))) | group("aftermarket/exhaust")
+tip_rim_r1 = m_ti(torus(0.026600000000000002, 0.0016, segs=72, rings=12) | scale(1, 1.0515, 1) | rot(72, 0, 0) | move(-0.506, 2.0, 0.282)) | group("aftermarket/exhaust")
+tip_bore_r1 = m_soot((pipe(0.0264, 0.0259, 0.132, segs=48) | rot(90, 0, 0) | move(-0.506, 1.9520, 0.282)) | cut(box(0.09, 0.09, 0.12) | move(0, 0.045, 0) | rot(-18, 0, 0) | move(-0.506, 2.0, 0.282))) | group("aftermarket/exhaust")
+tip_screw_r1 = m_bolt(cyl(0.0032, 0.005, segs=20) | move(-0.506, 1.9020, 0.2524)) | group("aftermarket/exhaust")

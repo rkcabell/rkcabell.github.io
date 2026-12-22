@@ -1,0 +1,573 @@
+# ==============================================================================
+# 2017 Fiat 124 Spider Abarth — Suspension, Brembo Brakes & Quad Exhaust
+# Stock US-Spec LHD 2017 Abarth fitted to measured scene.gltf clearances &
+# Owner's Manual (17BAFX124-126-AD) p. 278-281 (PDF p. 280-283)
+# Coordinate system: Sculta Z-up, -Y = front nose, +X = driver/left, Z = 0 ground
+# Hub centers (rig_spec.json): FL/FR (±0.755, -1.195, 0.308), RL/RR (±0.755, +1.120, 0.308)
+# ==============================================================================
+
+# --- Material wrapper functions ---
+def m_brembo_red(g)   = g | mat("brembo_red",   color=(0.84, 0.055, 0.055), metallic=0.28, roughness=0.22)
+def m_brembo_wht(g)   = g | mat("brembo_wht",   color=(0.95, 0.96, 0.97),   metallic=0.10, roughness=0.28)
+def m_bilstein_yel(g) = g | mat("bilstein_yel", color=(0.96, 0.74, 0.04),   metallic=0.24, roughness=0.24)
+def m_bilstein_blu(g) = g | mat("bilstein_blu", color=(0.06, 0.32, 0.76),   metallic=0.30, roughness=0.28)
+def m_spring_blk(g)   = g | mat("spring_blk",   color=(0.11, 0.12, 0.14),   metallic=0.52, roughness=0.34)
+def m_cast_alu(g)     = g | mat("susp_alu",     color=(0.68, 0.70, 0.73),   metallic=0.82, roughness=0.36)
+def m_forged(g)       = g | mat("susp_forged",   color=(0.80, 0.79, 0.76),   metallic=0.70, roughness=0.42)
+def m_link(g)         = g | mat("susp_link",     color=(0.26, 0.27, 0.28),   metallic=0.45, roughness=0.50)
+def m_mach_alu(g)     = g | mat("susp_mach",    color=(0.84, 0.86, 0.89),   metallic=0.92, roughness=0.20)
+def m_chrome_tip(g)   = g | mat("chrome_tip",   color=(0.90, 0.92, 0.94),   metallic=0.96, roughness=0.12)
+def m_stainless(g)    = g | mat("susp_ss",      color=(0.56, 0.58, 0.62),   metallic=0.86, roughness=0.32)
+def m_steel_dk(g)     = g | mat("steel_dk",     color=(0.19, 0.20, 0.23),   metallic=0.68, roughness=0.46)
+def m_subframe(g)     = g | mat("subframe_blk", color=(0.11, 0.115, 0.13),  metallic=0.45, roughness=0.52)
+def m_diffuser_blk(g) = g | mat("diffuser_blk", color=(0.085, 0.09, 0.10),  metallic=0.06, roughness=0.58)
+def m_rubber(g)       = g | mat("susp_rubber",  color=(0.06, 0.062, 0.07),  metallic=0.02, roughness=0.86)
+def m_soot(g)         = g | mat("exhaust_soot", color=(0.03, 0.03, 0.035),  metallic=0.08, roughness=0.90)
+def m_brass(g)        = g | mat("susp_brass",   color=(0.80, 0.66, 0.30),   metallic=0.86, roughness=0.28)
+def m_gold_zinc(g)    = g | mat("gold_zinc",    color=(0.74, 0.66, 0.36),   metallic=0.82, roughness=0.30)
+def m_sway_blk(g)     = g | mat("sway_blk",     color=(0.12, 0.14, 0.18),   metallic=0.42, roughness=0.38)
+def m_bump_yel(g)     = g | mat("bump_yel",     color=(0.90, 0.72, 0.18),   metallic=0.04, roughness=0.66)
+
+# Helper: single-expression 3D helical coil spring path along damper axis
+def _coil_path(x0, y0, z0, x1, y1, z1, ux, uy, uz, vx, vy, vz, t0, t1, turns, rc, steps) = [
+  (
+    x0 + (x1 - x0) * (t0 + (t1 - t0) * i / steps) + rc * (ux * cos(6.2831853 * turns * i / steps) + vx * sin(6.2831853 * turns * i / steps)),
+    y0 + (y1 - y0) * (t0 + (t1 - t0) * i / steps) + rc * (uy * cos(6.2831853 * turns * i / steps) + vy * sin(6.2831853 * turns * i / steps)),
+    z0 + (z1 - z0) * (t0 + (t1 - t0) * i / steps) + rc * (uz * cos(6.2831853 * turns * i / steps) + vz * sin(6.2831853 * turns * i / steps))
+  )
+  for i in range(steps + 1)
+]
+
+def _seg_pt(x0, y0, z0, x1, y1, z1, t) = (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t)
+
+
+# Helpers: concentric curved crescent polygons for Brembo monoblock & rear calipers
+# Local 2D (lx, ly) extruded along Z=[x0..x1] then rot(0, 90, 0) maps local Z -> world +X, ly -> world +Y, lx -> world -Z
+def _arc_poly(r_in, r_out, a0, a1, n) = [
+  (-r_out * sin(a0 + (a1 - a0) * i / n), r_out * cos(a0 + (a1 - a0) * i / n))
+  for i in range(n + 1)
+] + [
+  (-r_in * sin(a1 - (a1 - a0) * i / n), r_in * cos(a1 - (a1 - a0) * i / n))
+  for i in range(n + 1)
+]
+
+def _brembo_poly(r_in, r_out, a0, a1, n) = [
+  (
+    -(r_out - 0.015 * pow(abs(2.0 * i / n - 1.0), 2.4)) * sin(a0 + (a1 - a0) * i / n),
+     (r_out - 0.015 * pow(abs(2.0 * i / n - 1.0), 2.4)) * cos(a0 + (a1 - a0) * i / n)
+  )
+  for i in range(n + 1)
+] + [
+  (
+    -(r_in + 0.008 * pow(abs(2.0 * i / n - 1.0), 3.0)) * sin(a1 - (a1 - a0) * i / n),
+     (r_in + 0.008 * pow(abs(2.0 * i / n - 1.0), 3.0)) * cos(a1 - (a1 - a0) * i / n)
+  )
+  for i in range(n + 1)
+]
+
+# ==============================================================================
+# 1. DP-EPAS STEERING RACK & FRONT SWAY BAR
+#    The black pressed subframe itself is a height field in assets/js/underbody.js (buildFront)
+# ==============================================================================
+
+# DP-EPAS dual-pinion rack (Owner's Manual p. 280). It is bolted to the front of the subframe, ahead of the
+# axle, so the tie rods run to steering arms on the leading side of the knuckles.
+_RY = -1.385   # rack centreline
+_RZ = 0.235
+fr_rack_housing = m_cast_alu([
+  cyl(0.0205, 0.560, segs=24, axis=x) | move(0.0, _RY, _RZ),
+  cyl(0.0265, 0.052, segs=24, axis=x) | move( 0.292, _RY, _RZ),
+  cyl(0.0265, 0.052, segs=24, axis=x) | move(-0.292, _RY, _RZ),
+  cyl(0.0250, 0.016, segs=24, axis=x) | move( 0.336, _RY, _RZ),
+  cyl(0.0250, 0.016, segs=24, axis=x) | move(-0.336, _RY, _RZ),
+  cyl(0.0225, 0.014, segs=24, axis=x) | move( 0.110, _RY, _RZ),
+  cyl(0.0225, 0.014, segs=24, axis=x) | move(-0.030, _RY, _RZ),
+  box(0.044, 0.046, 0.022) | bevel(vertical, 0.008, segs=2) | move( 0.205, _RY + 0.030, _RZ - 0.008),
+  box(0.044, 0.046, 0.022) | bevel(vertical, 0.008, segs=2) | move(-0.092, _RY + 0.030, _RZ - 0.008)
+]) | group("suspension/steering")
+fr_rack_ends = m_cast_alu([cyl(0.0205, 0.060, segs=24, axis=x) | move(s * 0.308, _RY, _RZ) for s in [-1, 1]]) | group("suspension/steering")
+fr_rack_pinion  = m_cast_alu([
+  tube([(0.295, _RY, 0.214), (0.295, _RY, 0.304)], r=0.0260, segs=22),
+  tube([(0.295, _RY, 0.200), (0.295, _RY, 0.216)], r=0.0175, segs=18),
+  tube([(-0.180, _RY - 0.006, 0.206), (-0.180, _RY - 0.026, 0.272)], r=0.0245, segs=22)
+]) | group("suspension/steering")
+# Input stub. bay_steering_shaft in assets/js/enginebay.js starts on top of it, at Three (0.295, 0.316, 1.385).
+fr_rack_shaft   = m_steel_dk(tube([(0.295, _RY, 0.300), (0.295, _RY, 0.318)], r=0.0110, segs=16)) | group("suspension/steering")
+fr_rack_motor   = m_steel_dk([
+  cyl(0.0310, 0.105, segs=26, axis=x) | move(-0.252, _RY - 0.034, 0.268),
+  cyl(0.0335, 0.012, segs=26, axis=x) | move(-0.206, _RY - 0.034, 0.268),
+  box(0.050, 0.030, 0.052) | bevel("all", 0.006, segs=2) | move(-0.150, _RY - 0.036, 0.276)
+]) | group("suspension/steering")
+fr_rack_bolts   = m_mach_alu([cyl(0.0085, 0.030, segs=6) | move(q, _RY + 0.036, _RZ - 0.010) for q in [0.205, -0.092]]) | group("suspension/steering")
+
+# Front stabilizer bar: over the rack, its arms run back above the tie rods to a drop link on each lower arm
+_fr_sway_half = [(0.300, -1.466, 0.240), (0.368, -1.462, 0.242), (0.418, -1.440, 0.248), (0.466, -1.396, 0.256), (0.530, -1.328, 0.266), (0.576, -1.280, 0.272), (0.596, -1.256, 0.272)]
+_fr_sway_path = [(-0.596, -1.256, 0.272), (-0.576, -1.280, 0.272), (-0.530, -1.328, 0.266), (-0.466, -1.396, 0.256), (-0.418, -1.440, 0.248), (-0.368, -1.462, 0.242), (-0.300, -1.466, 0.240)] + _fr_sway_half
+fr_sway_bar      = m_sway_blk(tube(_fr_sway_path, r=0.0118, segs=14)) | group("suspension/front_sway_bar")
+fr_sway_bushings = m_rubber([cyl(0.0205, 0.040, segs=18, axis=x) | move(s * 0.300, -1.466, 0.240) for s in [-1, 1]]) | group("suspension/front_sway_bar")
+fr_sway_clamps   = m_subframe([box(0.030, 0.048, 0.007) | move(s * 0.300, -1.466, 0.217) for s in [-1, 1]]
+  + [box(0.030, 0.007, 0.090) | move(s * 0.300, -1.4895, 0.259) for s in [-1, 1]]
+  + [box(0.030, 0.007, 0.090) | move(s * 0.300, -1.4425, 0.259) for s in [-1, 1]]) | group("suspension/front_sway_bar")
+
+# ==============================================================================
+# 2. FRONT DOUBLE-WISHBONE ARMS, KNUCKLES & BILSTEIN YELLOW MONOTUBE COILOVERS
+#    Clear of tire inner wall (|X|=0.657) & wheel barrel (R_inner=0.195)
+# ==============================================================================
+# --- Frame ears, bushings & bolts (Left +X / Right -X) ---
+# Each bush sits between two plates welded to a back plate on the subframe (lower) or body (upper)
+def bracket(x, y, z, s) = [
+  box(0.038, 0.005, 0.050) | move(s * x, y - 0.0315, z),
+  box(0.038, 0.005, 0.050) | move(s * x, y + 0.0315, z),
+  box(0.006, 0.068, 0.050) | move(s * (x - 0.021), y, z)
+]
+fr_ears_l = m_subframe(bracket(0.512, -1.305, 0.468, 1) + bracket(0.512, -1.085, 0.468, 1) + bracket(0.402, -1.205, 0.207, 1) + bracket(0.428, -0.872, 0.207, 1)) | group("suspension/front_left")
+fr_ears_r = m_subframe(bracket(0.512, -1.305, 0.468, -1) + bracket(0.512, -1.085, 0.468, -1) + bracket(0.402, -1.205, 0.207, -1) + bracket(0.428, -0.872, 0.207, -1)) | group("suspension/front_right")
+fr_bush_l = m_rubber([cyl(0.018, 0.052, segs=18, axis=y) | move(1 * 0.518, q, 0.468) for q in [-1.305, -1.085]] + [cyl(0.0225, 0.054, segs=18, axis=y) | move(1 * 0.402, -1.205, 0.207), cyl(0.0225, 0.054, segs=18, axis=y) | move(1 * 0.428, -0.872, 0.207)]) | group("suspension/front_left")
+fr_bush_r = m_rubber([cyl(0.018, 0.052, segs=18, axis=y) | move(-1 * 0.518, q, 0.468) for q in [-1.305, -1.085]] + [cyl(0.0225, 0.054, segs=18, axis=y) | move(-1 * 0.402, -1.205, 0.207), cyl(0.0225, 0.054, segs=18, axis=y) | move(-1 * 0.428, -0.872, 0.207)]) | group("suspension/front_right")
+fr_bolts_l = m_gold_zinc([cyl(0.0085, 0.080, segs=6, axis=y) | move(1 * 0.518, q, 0.468) for q in [-1.305, -1.085]] + [cyl(0.0105, 0.082, segs=6, axis=y) | move(1 * 0.402, -1.205, 0.207), cyl(0.0105, 0.082, segs=6, axis=y) | move(1 * 0.428, -0.872, 0.207)]) | group("suspension/front_left")
+fr_bolts_r = m_gold_zinc([cyl(0.0085, 0.080, segs=6, axis=y) | move(-1 * 0.518, q, 0.468) for q in [-1.305, -1.085]] + [cyl(0.0105, 0.082, segs=6, axis=y) | move(-1 * 0.402, -1.205, 0.207), cyl(0.0105, 0.082, segs=6, axis=y) | move(-1 * 0.428, -0.872, 0.207)]) | group("suspension/front_right")
+
+# --- Forged aluminum Upper & Lower A-arms ---
+fr_upper_arm_l = m_cast_alu([
+  tube(bezier([( 0.518, -1.305, 0.468), ( 0.600, -1.292, 0.470), ( 0.688, -1.195, 0.450)], segs=14), r=0.0135, segs=12),
+  tube(bezier([( 0.518, -1.085, 0.468), ( 0.600, -1.098, 0.470), ( 0.688, -1.195, 0.450)], segs=14), r=0.0135, segs=12),
+  cyl(0.022, 0.026, segs=16) | move( 0.688, -1.195, 0.448)
+]) | group("suspension/front_left")
+fr_upper_arm_r = m_cast_alu([
+  tube(bezier([(-0.518, -1.305, 0.468), (-0.600, -1.292, 0.470), (-0.688, -1.195, 0.450)], segs=14), r=0.0135, segs=12),
+  tube(bezier([(-0.518, -1.085, 0.468), (-0.600, -1.098, 0.470), (-0.688, -1.195, 0.450)], segs=14), r=0.0135, segs=12),
+  cyl(0.022, 0.026, segs=16) | move(-0.688, -1.195, 0.448)
+]) | group("suspension/front_right")
+
+fr_lower_arm_l = m_forged([
+  extrude2d([(0.733, -1.213), (0.690, -1.219), (0.560, -1.226), (0.450, -1.230), (0.402, -1.232), (0.382, -1.218), (0.382, -1.192), (0.402, -1.180), (0.440, -1.178), (0.468, -1.158), (0.472, -1.120), (0.460, -1.030), (0.446, -0.940), (0.440, -0.905), (0.418, -0.898), (0.406, -0.882), (0.408, -0.858), (0.428, -0.846), (0.456, -0.852), (0.474, -0.880), (0.488, -0.950), (0.510, -1.030), (0.552, -1.100), (0.612, -1.148), (0.680, -1.173), (0.733, -1.179), (0.744, -1.197)], 0.188, 0.210, holes=[[(0.5100 + 0.011 * cos(k * 0.5236), -1.163 + 0.011 * sin(k * 0.5236)) for k in range(12)]]) | bevel(bottom_rim, 0.005) | bevel(top_rim, 0.004),
+  tube([(0.700, -1.205, 0.206), (0.560, -1.206, 0.211), (0.440, -1.206, 0.209)], r=0.0095, segs=10),
+  cyl(0.025, 0.030, segs=16) | move(0.706, -1.195, 0.198),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(0.402, -1.205, 0.203),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(0.428, -0.872, 0.203),
+  box(0.038, 0.056, 0.034) | move(0.585, -1.195, 0.222)
+]) | group("suspension/front_left")
+fr_lower_arm_r = m_forged([
+  extrude2d([(-0.744, -1.197), (-0.733, -1.179), (-0.680, -1.173), (-0.612, -1.148), (-0.552, -1.100), (-0.510, -1.030), (-0.488, -0.950), (-0.474, -0.880), (-0.456, -0.852), (-0.428, -0.846), (-0.408, -0.858), (-0.406, -0.882), (-0.418, -0.898), (-0.440, -0.905), (-0.446, -0.940), (-0.460, -1.030), (-0.472, -1.120), (-0.468, -1.158), (-0.440, -1.178), (-0.402, -1.180), (-0.382, -1.192), (-0.382, -1.218), (-0.402, -1.232), (-0.450, -1.230), (-0.560, -1.226), (-0.690, -1.219), (-0.733, -1.213)], 0.188, 0.210, holes=[[(-0.5100 + 0.011 * cos(k * 0.5236), -1.163 + 0.011 * sin(k * 0.5236)) for k in range(12)]]) | bevel(bottom_rim, 0.005) | bevel(top_rim, 0.004),
+  tube([(-0.700, -1.205, 0.206), (-0.560, -1.206, 0.211), (-0.440, -1.206, 0.209)], r=0.0095, segs=10),
+  cyl(0.025, 0.030, segs=16) | move(-0.706, -1.195, 0.198),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(-0.402, -1.205, 0.203),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(-0.428, -0.872, 0.203),
+  box(0.038, 0.056, 0.034) | move(-0.585, -1.195, 0.222)
+]) | group("suspension/front_right")
+
+fr_ubj_boot_l = m_rubber(sphere(0.018, segs=12, rings=8) | scale(1.0, 1.0, 0.72) | move( 0.688, -1.195, 0.436)) | group("suspension/front_left")
+fr_lbj_boot_l = m_rubber(sphere(0.020, segs=12, rings=8) | scale(1.0, 1.0, 0.72) | move( 0.706, -1.195, 0.212)) | group("suspension/front_left")
+fr_bj_boots_r = m_rubber([
+  sphere(0.018, segs=12, rings=8) | scale(1.0, 1.0, 0.72) | move(-0.688, -1.195, 0.436),
+  sphere(0.020, segs=12, rings=8) | scale(1.0, 1.0, 0.72) | move(-0.706, -1.195, 0.212)
+]) | group("suspension/front_right")
+
+# --- Steering knuckles, backing shields, rotor hats, tie-rods & end-links ---
+fr_knuckle_l = m_cast_alu([
+  tube(bezier([( 0.688, -1.195, 0.448), ( 0.700, -1.195, 0.365), ( 0.710, -1.195, 0.308), ( 0.706, -1.195, 0.198)], segs=16), r=0.021, segs=12),
+  cyl(0.058, 0.044, segs=22, axis=x) | move( 0.722, -1.195, 0.308),
+  tube([( 0.708, -1.205, 0.290), ( 0.704, -1.268, 0.284), ( 0.692, -1.332, 0.276)], r=0.0125, segs=12),
+  cyl(0.0175, 0.020, segs=20) | move( 0.692, -1.332, 0.276),
+  tube([( 0.714, -1.185, 0.312), ( 0.724, -1.092, 0.348)], r=0.013, segs=10),
+  tube([( 0.714, -1.185, 0.295), ( 0.724, -1.102, 0.298)], r=0.012, segs=10)
+]) | group("suspension/front_left")
+fr_knuckle_r = m_cast_alu([
+  tube(bezier([(-0.688, -1.195, 0.448), (-0.700, -1.195, 0.365), (-0.710, -1.195, 0.308), (-0.706, -1.195, 0.198)], segs=16), r=0.021, segs=12),
+  cyl(0.058, 0.044, segs=22, axis=x) | move(-0.722, -1.195, 0.308),
+  tube([(-0.708, -1.205, 0.290), (-0.704, -1.268, 0.284), (-0.692, -1.332, 0.276)], r=0.0125, segs=12),
+  cyl(0.0175, 0.020, segs=20) | move(-0.692, -1.332, 0.276),
+  tube([(-0.714, -1.185, 0.312), (-0.724, -1.092, 0.348)], r=0.013, segs=10),
+  tube([(-0.714, -1.185, 0.295), (-0.724, -1.102, 0.298)], r=0.012, segs=10)
+]) | group("suspension/front_right")
+
+fr_shield_l = m_steel_dk([
+  cyl(0.155, 0.008, segs=28, axis=x) | move( 0.741, -1.195, 0.308),
+  cyl(0.076, 0.022, segs=24, axis=x) | move( 0.752, -1.195, 0.308)
+]) | group("suspension/front_left")
+fr_shield_r = m_steel_dk([
+  cyl(0.155, 0.008, segs=28, axis=x) | move(-0.741, -1.195, 0.308),
+  cyl(0.076, 0.022, segs=24, axis=x) | move(-0.752, -1.195, 0.308)
+]) | group("suspension/front_right")
+fr_hub_nuts_l = m_gold_zinc(cyl(0.020, 0.028, segs=6, axis=x) | move( 0.755, -1.195, 0.308)) | group("suspension/front_left")
+fr_hub_nuts_r = m_gold_zinc(cyl(0.020, 0.028, segs=6, axis=x) | move(-0.755, -1.195, 0.308)) | group("suspension/front_right")
+
+# A point along the tie rod: 0 at the rack's end, 1 at the ball joint under the steering arm
+def _tr(s, t) = (s * (0.344 + (0.692 - 0.344) * t), _RY + (-1.332 - _RY) * t, _RZ + (0.246 - _RZ) * t)
+fr_tie_rod_l  = m_steel_dk([
+  tube([_tr(1, 0.36), _tr(1, 0.44)], r=0.0072, segs=12),
+  tube([_tr(1, 0.655), _tr(1, 0.955)], r=0.0098, segs=14),
+  tube([_tr(1, 0.945), _tr(1, 1.0)], r=0.0125, segs=14)
+]) | group("suspension/steering")
+fr_tie_end_l  = m_mach_alu([
+  tube([_tr(1, 0.43), _tr(1, 0.575)], r=0.0088, segs=14),
+  tube([_tr(1, 0.565), _tr(1, 0.605)], r=0.0142, segs=6),
+  tube([_tr(1, 0.620), _tr(1, 0.665)], r=0.0142, segs=6),
+  tube([_tr(1, 0.60), _tr(1, 0.63)], r=0.0088, segs=14),
+  cyl(0.0175, 0.022, segs=20) | move(1 * 0.692, -1.332, 0.246),
+  cyl(0.0070, 0.056, segs=14) | move(1 * 0.692, -1.332, 0.270),
+  cyl(0.0110, 0.011, segs=6) | move(1 * 0.692, -1.332, 0.292)
+]) | group("suspension/steering")
+fr_tie_boot_l = m_rubber([tube([_tr(1, 0.01 + 0.042 * i), _tr(1, 0.031 + 0.042 * i)], r=0.0255 - 0.00115 * i, segs=22) for i in range(9)]
+  + [tube([_tr(1, 0.0), _tr(1, 0.40)], r=0.0135, segs=16), tube([_tr(1, 0.385), _tr(1, 0.415)], r=0.0115, segs=16)]) | group("suspension/steering")
+fr_tie_clip_l = m_mach_alu([tube([_tr(1, -0.008), _tr(1, 0.006)], r=0.0268, segs=24), tube([_tr(1, 0.392), _tr(1, 0.402)], r=0.0132, segs=18)]) | group("suspension/steering")
+fr_tie_rod_r  = m_steel_dk([
+  tube([_tr(-1, 0.36), _tr(-1, 0.44)], r=0.0072, segs=12),
+  tube([_tr(-1, 0.655), _tr(-1, 0.955)], r=0.0098, segs=14),
+  tube([_tr(-1, 0.945), _tr(-1, 1.0)], r=0.0125, segs=14)
+]) | group("suspension/steering")
+fr_tie_end_r  = m_mach_alu([
+  tube([_tr(-1, 0.43), _tr(-1, 0.575)], r=0.0088, segs=14),
+  tube([_tr(-1, 0.565), _tr(-1, 0.605)], r=0.0142, segs=6),
+  tube([_tr(-1, 0.620), _tr(-1, 0.665)], r=0.0142, segs=6),
+  tube([_tr(-1, 0.60), _tr(-1, 0.63)], r=0.0088, segs=14),
+  cyl(0.0175, 0.022, segs=20) | move(-1 * 0.692, -1.332, 0.246),
+  cyl(0.0070, 0.056, segs=14) | move(-1 * 0.692, -1.332, 0.270),
+  cyl(0.0110, 0.011, segs=6) | move(-1 * 0.692, -1.332, 0.292)
+]) | group("suspension/steering")
+fr_tie_boot_r = m_rubber([tube([_tr(-1, 0.01 + 0.042 * i), _tr(-1, 0.031 + 0.042 * i)], r=0.0255 - 0.00115 * i, segs=22) for i in range(9)]
+  + [tube([_tr(-1, 0.0), _tr(-1, 0.40)], r=0.0135, segs=16), tube([_tr(-1, 0.385), _tr(-1, 0.415)], r=0.0115, segs=16)]) | group("suspension/steering")
+fr_tie_clip_r = m_mach_alu([tube([_tr(-1, -0.008), _tr(-1, 0.006)], r=0.0268, segs=24), tube([_tr(-1, 0.392), _tr(-1, 0.402)], r=0.0132, segs=18)]) | group("suspension/steering")
+
+# Drop links from the bar's ends to the lower arms. They stay on the bar when the corner droops, as if
+# undone at the bottom, so their names are not in RIG_SPEC's droop lists.
+fr_droplink_l = m_gold_zinc([tube([(1 * 0.596, -1.256, 0.268), (1 * 0.600, -1.238, 0.214)], r=0.0060, segs=10), cyl(0.0085, 0.010, segs=6) | move(1 * 0.596, -1.256, 0.288)]) | group("suspension/front_left")
+fr_droplink_r = m_gold_zinc([tube([(-1 * 0.596, -1.256, 0.268), (-1 * 0.600, -1.238, 0.214)], r=0.0060, segs=10), cyl(0.0085, 0.010, segs=6) | move(-1 * 0.596, -1.256, 0.288)]) | group("suspension/front_right")
+fr_droplink_joints_l = m_steel_dk([sphere(0.0135, segs=14, rings=10) | move(1 * 0.596, -1.256, 0.272), sphere(0.0125, segs=14, rings=10) | move(1 * 0.600, -1.236, 0.212)]) | group("suspension/front_left")
+fr_droplink_joints_r = m_steel_dk([sphere(0.0135, segs=14, rings=10) | move(-1 * 0.596, -1.256, 0.272), sphere(0.0125, segs=14, rings=10) | move(-1 * 0.600, -1.236, 0.212)]) | group("suspension/front_right")
+
+# --- Bilstein Yellow Monotube Coilovers (Front Left & Right) ---
+# Lower: (±0.585, -1.195, 0.228) -> Upper: (±0.542, -1.182, 0.622)
+fr_bil_body_l  = m_bilstein_yel(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.05), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.60)], r=0.0235, segs=20)) | group("suspension/front_left")
+fr_bil_band_l  = m_bilstein_blu(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.22), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.28)], r=0.0245, segs=20)) | group("suspension/front_left")
+fr_bil_eye_l   = m_steel_dk(cyl(0.017, 0.036, segs=16, axis=y) | move( 0.585, -1.195, 0.228)) | group("suspension/front_left")
+fr_bil_shaft_l = m_chrome_tip(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.58), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.96)], r=0.0085, segs=12)) | group("suspension/front_left")
+fr_bil_bump_l  = m_bump_yel(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.68), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.80)], r=0.017, segs=14)) | group("suspension/front_left")
+fr_perch_lo_l  = m_mach_alu(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.36), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.40)], r=0.047, segs=22)) | group("suspension/front_left")
+fr_perch_hi_l  = m_subframe(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.90), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.95)], r=0.048, segs=22)) | group("suspension/front_left")
+fr_tophat_l    = m_subframe(tube([_seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.95), _seg_pt( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 1.01)], r=0.056, segs=22)) | group("suspension/front_left")
+fr_coil_l      = m_spring_blk(tube(_coil_path( 0.585, -1.195, 0.228,  0.542, -1.182, 0.622, 0.9941, 0.0,  0.1085,  0.0036, -0.9995, -0.0326, 0.39, 0.91, 7.5, 0.0405, 84), r=0.0058, segs=8)) | group("suspension/front_left")
+
+fr_bil_body_r  = m_bilstein_yel(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.05), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.60)], r=0.0235, segs=20)) | group("suspension/front_right")
+fr_bil_band_r  = m_bilstein_blu(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.22), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.28)], r=0.0245, segs=20)) | group("suspension/front_right")
+fr_bil_eye_r   = m_steel_dk(cyl(0.017, 0.036, segs=16, axis=y) | move(-0.585, -1.195, 0.228)) | group("suspension/front_right")
+fr_bil_shaft_r = m_chrome_tip(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.58), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.96)], r=0.0085, segs=12)) | group("suspension/front_right")
+fr_bil_bump_r  = m_bump_yel(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.68), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.80)], r=0.017, segs=14)) | group("suspension/front_right")
+fr_perch_lo_r  = m_mach_alu(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.36), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.40)], r=0.047, segs=22)) | group("suspension/front_right")
+fr_perch_hi_r  = m_subframe(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.90), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.95)], r=0.048, segs=22)) | group("suspension/front_right")
+fr_tophat_r    = m_subframe(tube([_seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.95), _seg_pt(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 1.01)], r=0.056, segs=22)) | group("suspension/front_right")
+fr_coil_r      = m_spring_blk(tube(_coil_path(-0.585, -1.195, 0.228, -0.542, -1.182, 0.622, 0.9941, 0.0, -0.1085, -0.0036, -0.9995, -0.0326, 0.39, 0.91, 7.5, 0.0405, 84), r=0.0058, segs=8)) | group("suspension/front_right")
+
+# ==============================================================================
+# 3. RED 4-PISTON BREMBO MONOBLOCK FRONT CALIPERS (Sculpted Curved Crescent)
+#    Rotor R=0.1469, |X|=0.7525..0.7673. Concentric 88° crescent (-26°..+62°, ctr +18°).
+#    Outboard face |X|=0.7985 clears spokes (0.812) by 13.5 mm; R_max=0.169 clears rim (0.195) by 26 mm.
+# ==============================================================================
+# --- Front Left (+X) Brembo 4-Piston Monoblock ---
+brembo_fl_base = m_brembo_red([
+  extrude2d(_brembo_poly(0.094, 0.168, -0.454, 1.082, 24), 0.770, 0.785) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_brembo_poly(0.094, 0.168, -0.454, 1.082, 24), 0.735, 0.750) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fl_step = m_brembo_red([
+  extrude2d(_brembo_poly(0.098, 0.160, -0.360, 0.988, 20), 0.783, 0.793) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_brembo_poly(0.098, 0.160, -0.360, 0.988, 20), 0.727, 0.737) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fl_face = m_brembo_red(extrude2d(_brembo_poly(0.104, 0.146, -0.250, 0.878, 18), 0.791, 0.7985) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)) | group("suspension/brembo_front")
+brembo_fl_brg  = m_brembo_red([
+  extrude2d(_arc_poly(0.150, 0.169,  0.540, 1.000, 10), 0.735, 0.785) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_arc_poly(0.150, 0.169, -0.370, 0.090, 10), 0.735, 0.785) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_arc_poly(0.153, 0.168,  0.255, 0.373,  4), 0.735, 0.785) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fl_boss = m_brembo_red([cyl(0.011, 0.022, segs=16, axis=x) | move(0.785, -1.195 + 0.152 * cos(a), 0.308 + 0.152 * sin(a)) for a in [-0.18, 0.81]]) | group("suspension/brembo_front")
+brembo_fl_bolt = m_mach_alu([cyl(0.0068, 0.026, segs=12, axis=x) | move(0.788, -1.195 + 0.152 * cos(a), 0.308 + 0.152 * sin(a)) for a in [-0.18, 0.81]]) | group("suspension/brembo_front")
+brembo_fl_torx = m_steel_dk([cyl(0.0036, 0.028, segs=6, axis=x) | move(0.7885, -1.195 + 0.152 * cos(a), 0.308 + 0.152 * sin(a)) for a in [-0.18, 0.81]]) | group("suspension/brembo_front")
+brembo_fl_pad  = m_steel_dk([
+  extrude2d(_arc_poly(0.104, 0.148, -0.18, 0.80, 14), 0.747, 0.752) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_arc_poly(0.104, 0.148, -0.18, 0.80, 14), 0.768, 0.773) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fl_pin  = m_mach_alu([cyl(0.0032, 0.062, segs=10, axis=x) | move(0.760, -1.195 + 0.156 * cos(a), 0.308 + 0.156 * sin(a)) for a in [0.16, 0.47]]) | group("suspension/brembo_front")
+brembo_fl_bld  = m_rubber(cyl(0.0046, 0.015, segs=10) | rot(42, 0, 0) | move(0.776, -1.195 + 0.161 * cos(0.88), 0.308 + 0.161 * sin(0.88))) | group("suspension/brembo_front")
+brembo_fl_line = m_steel_dk(tube([
+  (0.744, -1.195 + 0.150 * cos(-0.36), 0.308 + 0.150 * sin(-0.36)),
+  (0.744, -1.195 + 0.166 * cos(-0.38), 0.308 + 0.166 * sin(-0.38)),
+  (0.776, -1.195 + 0.166 * cos(-0.38), 0.308 + 0.166 * sin(-0.38)),
+  (0.776, -1.195 + 0.150 * cos(-0.36), 0.308 + 0.150 * sin(-0.36))
+], r=0.0028, segs=8)) | group("suspension/brembo_front")
+brembo_fl_ring = m_brembo_wht([
+  pipe(0.0072, 0.0050, 0.0022, segs=20) | rot(0, 90, 0) | move(0.7996, -1.0752 + 0.036 * 0.309, 0.3469 - 0.036 * 0.951),
+  cyl(0.0028, 0.0022, segs=12, axis=x) | move(0.7996, -1.0752 + 0.036 * 0.309, 0.3469 - 0.036 * 0.951)
+]) | group("suspension/brembo_front")
+brembo_fl_txt  = m_brembo_wht(text3d("brembo", height=0.011, depth=0.0020) | rot(0, 0, 90) | rot(0, 90, 0) | rot(90, 0, 0) | rot(18, 0, 0) | move(0.7988, -1.0752 - 0.005 * 0.309, 0.3469 + 0.005 * 0.951)) | group("suspension/brembo_front")
+brembo_fl_hos  = m_stainless(tube(bezier([( 0.732, -1.061, 0.386), ( 0.655, -1.035, 0.425), ( 0.560, -1.010, 0.485), ( 0.520, -0.995, 0.515)], segs=16), r=0.0042, segs=8)) | group("suspension/brembo_front")
+
+# --- Front Right (-X) Brembo 4-Piston Monoblock ---
+brembo_fr_base = m_brembo_red([
+  extrude2d(_brembo_poly(0.094, 0.168, -0.454, 1.082, 24), -0.785, -0.770) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_brembo_poly(0.094, 0.168, -0.454, 1.082, 24), -0.750, -0.735) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fr_step = m_brembo_red([
+  extrude2d(_brembo_poly(0.098, 0.160, -0.360, 0.988, 20), -0.793, -0.783) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_brembo_poly(0.098, 0.160, -0.360, 0.988, 20), -0.737, -0.727) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fr_face = m_brembo_red(extrude2d(_brembo_poly(0.104, 0.146, -0.250, 0.878, 18), -0.7985, -0.791) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)) | group("suspension/brembo_front")
+brembo_fr_brg  = m_brembo_red([
+  extrude2d(_arc_poly(0.150, 0.169,  0.540, 1.000, 10), -0.785, -0.735) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_arc_poly(0.150, 0.169, -0.370, 0.090, 10), -0.785, -0.735) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_arc_poly(0.153, 0.168,  0.255, 0.373,  4), -0.785, -0.735) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fr_boss = m_brembo_red([cyl(0.011, 0.022, segs=16, axis=x) | move(-0.785, -1.195 + 0.152 * cos(a), 0.308 + 0.152 * sin(a)) for a in [-0.18, 0.81]]) | group("suspension/brembo_front")
+brembo_fr_bolt = m_mach_alu([cyl(0.0068, 0.026, segs=12, axis=x) | move(-0.788, -1.195 + 0.152 * cos(a), 0.308 + 0.152 * sin(a)) for a in [-0.18, 0.81]]) | group("suspension/brembo_front")
+brembo_fr_torx = m_steel_dk([cyl(0.0036, 0.028, segs=6, axis=x) | move(-0.7885, -1.195 + 0.152 * cos(a), 0.308 + 0.152 * sin(a)) for a in [-0.18, 0.81]]) | group("suspension/brembo_front")
+brembo_fr_pad  = m_steel_dk([
+  extrude2d(_arc_poly(0.104, 0.148, -0.18, 0.80, 14), -0.752, -0.747) | rot(0, 90, 0) | move(0.0, -1.195, 0.308),
+  extrude2d(_arc_poly(0.104, 0.148, -0.18, 0.80, 14), -0.773, -0.768) | rot(0, 90, 0) | move(0.0, -1.195, 0.308)
+]) | group("suspension/brembo_front")
+brembo_fr_pin  = m_mach_alu([cyl(0.0032, 0.062, segs=10, axis=x) | move(-0.760, -1.195 + 0.156 * cos(a), 0.308 + 0.156 * sin(a)) for a in [0.16, 0.47]]) | group("suspension/brembo_front")
+brembo_fr_bld  = m_rubber(cyl(0.0046, 0.015, segs=10) | rot(42, 0, 0) | move(-0.776, -1.195 + 0.161 * cos(0.88), 0.308 + 0.161 * sin(0.88))) | group("suspension/brembo_front")
+brembo_fr_line = m_steel_dk(tube([
+  (-0.744, -1.195 + 0.150 * cos(-0.36), 0.308 + 0.150 * sin(-0.36)),
+  (-0.744, -1.195 + 0.166 * cos(-0.38), 0.308 + 0.166 * sin(-0.38)),
+  (-0.776, -1.195 + 0.166 * cos(-0.38), 0.308 + 0.166 * sin(-0.38)),
+  (-0.776, -1.195 + 0.150 * cos(-0.36), 0.308 + 0.150 * sin(-0.36))
+], r=0.0028, segs=8)) | group("suspension/brembo_front")
+brembo_fr_ring = m_brembo_wht([
+  pipe(0.0072, 0.0050, 0.0022, segs=20) | rot(0, 90, 0) | move(-0.7996, -1.0752 - 0.036 * 0.309, 0.3469 + 0.036 * 0.951),
+  cyl(0.0028, 0.0022, segs=12, axis=x) | move(-0.7996, -1.0752 - 0.036 * 0.309, 0.3469 + 0.036 * 0.951)
+]) | group("suspension/brembo_front")
+brembo_fr_txt  = m_brembo_wht(text3d("brembo", height=0.011, depth=0.0020) | rot(0, 0, -90) | rot(0, -90, 0) | rot(-90, 0, 0) | rot(18, 0, 0) | move(-0.7988, -1.0752 + 0.005 * 0.309, 0.3469 - 0.005 * 0.951)) | group("suspension/brembo_front")
+brembo_fr_hos  = m_stainless(tube(bezier([(-0.732, -1.061, 0.386), (-0.655, -1.035, 0.425), (-0.560, -1.010, 0.485), (-0.520, -0.995, 0.515)], segs=16), r=0.0042, segs=8)) | group("suspension/brembo_front")
+
+# ==============================================================================
+# 4. REAR MULTILINK SUSPENSION, MECHANICAL LSD, BILSTEIN DAMPERS & RED CALIPERS
+#    Centered at RL/RR (±0.755, +1.120, 0.308); tire inner wall |X|=0.657
+# ==============================================================================
+
+
+# The black pressed subframe is a height field in assets/js/underbody.js (buildRearFrame). The
+# differential hangs inside it: finned barrel on the driver's half, plugs & bosses on the other,
+# a bolted flange along the lower front edge and a nose running forward to the power plant frame.
+rr_diff_case = m_cast_alu([
+  cyl(0.084, 0.196, segs=44, axis=x) | move(0.0, 1.152, 0.276),
+  cyl(0.060, 0.250, segs=32, axis=x) | move(0.0, 1.135, 0.276),
+  cone(0.074, 0.044, 0.150, segs=32) | rot(90, 0, 0) | move(0.0, 1.030, 0.284),
+  box(0.150, 0.110, 0.034) | bevel(vertical, 0.016, segs=2) | move(-0.020, 0.915, 0.246),
+  box(0.074, 0.170, 0.060) | bevel("all", 0.012, segs=1) | move(-0.010, 0.960, 0.270)
+]) | group("suspension/rear_subframe_diff")
+rr_diff_flange = m_cast_alu([
+  box(0.206, 0.034, 0.018) | bevel(vertical, 0.010, segs=2) | move(0.0, 1.118, 0.196),
+  box(0.030, 0.050, 0.046) | bevel("all", 0.008, segs=1) | move( 0.098, 1.160, 0.214),
+  box(0.030, 0.050, 0.046) | bevel("all", 0.008, segs=1) | move(-0.098, 1.160, 0.214),
+  box(0.040, 0.050, 0.050) | bevel("all", 0.010, segs=1) | move( 0.080, 1.232, 0.268)
+]) | group("suspension/rear_subframe_diff")
+rr_diff_fins = m_cast_alu([cyl(0.0925, 0.0065, segs=44, axis=x) | move(0.012 + i * 0.0165, 1.152, 0.276) for i in range(5)]) | group("suspension/rear_subframe_diff")
+rr_diff_bosses = m_cast_alu([
+  cyl(0.018, 0.030, segs=20) | rot( 38, 0, 0) | move(-0.042, 1.198, 0.208),
+  cyl(0.018, 0.026, segs=20) | rot(-12, 0, 0) | move(-0.034, 1.136, 0.194),
+  cyl(0.010, 0.040, segs=14) | rot( 18, 0, 0) | move(-0.062, 1.172, 0.200)
+]) | group("suspension/rear_subframe_diff")
+rr_diff_plugs = m_steel_dk([
+  cyl(0.013, 0.012, segs=16) | rot( 38, 0, 0) | move(-0.042, 1.209, 0.194),
+  cyl(0.013, 0.010, segs=16) | rot(-12, 0, 0) | move(-0.034, 1.133, 0.179)
+]) | group("suspension/rear_subframe_diff")
+rr_diff_bolts = m_mach_alu([cyl(0.0088, 0.014, segs=6) | move(-0.084 + i * 0.042, 1.118, 0.183) for i in range(5)]
+  + [cyl(0.0105, 0.016, segs=6) | move(s * 0.098, 1.160, 0.186) for s in [-1, 1]]) | group("suspension/rear_subframe_diff")
+rr_diff_mounts = m_rubber([cyl(0.040, 0.044, segs=24, axis=x) | move(s * 0.128, 1.135, 0.276) for s in [-1, 1]]) | group("suspension/rear_subframe_diff")
+rr_driveshaft = m_steel_dk([
+  cyl(0.030, 0.860, segs=22, axis=y) | move(0.0, 0.460, 0.262),
+  cyl(0.040, 0.030, segs=22, axis=y) | move(0.0, 0.862, 0.270)
+]) | group("suspension/rear_subframe_diff")
+
+_rr_sway_path = [
+  (-0.594, 1.262, 0.262), (-0.590, 1.300, 0.256), (-0.578, 1.340, 0.238), (-0.545, 1.374, 0.212), (-0.485, 1.385, 0.198),
+  ( 0.485, 1.385, 0.198), ( 0.545, 1.374, 0.212), ( 0.578, 1.340, 0.238), ( 0.590, 1.300, 0.256), ( 0.594, 1.262, 0.262)
+]
+rr_sway_bar      = m_sway_blk(tube(_rr_sway_path, r=0.011, segs=14)) | group("suspension/rear_sway_bar")
+rr_sway_bushings = m_rubber([cyl(0.019, 0.034, segs=16, axis=x) | move(s * 0.425, 1.385, 0.198) for s in [-1, 1]]) | group("suspension/rear_sway_bar")
+rr_sway_clamps   = m_subframe([box(0.040, 0.010, 0.060) | move(s * 0.425, 1.366, 0.216) for s in [-1, 1]]
+  + [box(0.040, 0.044, 0.006) | move(s * 0.425, 1.385, 0.176) for s in [-1, 1]]
+  + [box(0.040, 0.006, 0.040) | move(s * 0.425, 1.407, 0.196) for s in [-1, 1]]) | group("suspension/rear_sway_bar")
+
+# --- Rear Left (+X) & Right (-X) Multilink, CV Axles, Uprights & Bilstein Coilovers ---
+rr_axle_l = m_steel_dk([tube([( 0.140, 1.120, 0.272), ( 0.725, 1.120, 0.308)], r=0.016, segs=14), cyl(0.042, 0.068, segs=20, axis=x) | move(0.678, 1.120, 0.301)]) | group("suspension/rear_left")
+rr_axle_r = m_steel_dk([tube([(-0.140, 1.120, 0.272), (-0.725, 1.120, 0.308)], r=0.016, segs=14), cyl(0.042, 0.068, segs=20, axis=x) | move(-0.678, 1.120, 0.301)]) | group("suspension/rear_right")
+rr_cv_l = m_rubber([cyl(0.044, 0.072, segs=16, axis=x) | move( 0.176, 1.120, 0.274)]) | group("suspension/rear_left")
+rr_cv_r = m_rubber([cyl(0.044, 0.072, segs=16, axis=x) | move(-0.176, 1.120, 0.274)]) | group("suspension/rear_right")
+
+rr_links_l = m_link([
+  tube([(0.485, 1.276, 0.1995), (0.688, 1.246, 0.206)], r=0.0135, segs=14),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(0.690, 1.246, 0.206),
+  tube([(0.485, 1.0504, 0.2024), (0.690, 1.048, 0.206)], r=0.0135, segs=14),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(0.692, 1.048, 0.206),
+  tube([(0.480, 0.945, 0.232), (0.690, 1.068, 0.254)], r=0.0095, segs=12),
+  tube([(0.440, 1.262, 0.330), (0.700, 1.190, 0.352)], r=0.0105, segs=12)
+]) | group("suspension/rear_left")
+# Inner halves stay on the subframe; the outer halves above hinge with the hub at |x| 0.495
+rr_links_inner_l = m_link([
+  tube([(0.262, 1.288, 0.196), (0.495, 1.2745, 0.200)], r=0.0137, segs=14),
+  cyl(0.024, 0.040, segs=18, axis=y) | move(0.262, 1.288, 0.196),
+  tube([(0.350, 1.052, 0.200), (0.495, 1.0503, 0.2026)], r=0.0137, segs=14),
+  cyl(0.024, 0.040, segs=18, axis=y) | move(0.350, 1.052, 0.200)
+]) | group("suspension/rear_left")
+rr_link_bolts_l = m_mach_alu([
+  cyl(0.013, 0.052, segs=6, axis=y) | move(0.262, 1.288, 0.196),
+  cyl(0.013, 0.052, segs=6, axis=y) | move(0.350, 1.052, 0.200)
+]) | group("suspension/rear_left")
+rr_upper_link_l = m_cast_alu(tube(bezier([( 0.515, 1.085, 0.435), ( 0.610, 1.102, 0.432), ( 0.696, 1.120, 0.422)], segs=12), r=0.013, segs=10)) | group("suspension/rear_left")
+rr_links_r = m_link([
+  tube(bezier([(-0.515, 1.085, 0.435), (-0.610, 1.102, 0.432), (-0.696, 1.120, 0.422)], segs=12), r=0.013, segs=10),
+  tube([(-0.485, 1.276, 0.1995), (-0.688, 1.246, 0.206)], r=0.0135, segs=14),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(-0.690, 1.246, 0.206),
+  tube([(-0.485, 1.0504, 0.2024), (-0.690, 1.048, 0.206)], r=0.0135, segs=14),
+  cyl(0.021, 0.036, segs=18, axis=y) | move(-0.692, 1.048, 0.206),
+  tube([(-0.480, 0.945, 0.232), (-0.690, 1.068, 0.254)], r=0.0095, segs=12),
+  tube([(-0.440, 1.262, 0.330), (-0.700, 1.190, 0.352)], r=0.0105, segs=12)
+]) | group("suspension/rear_right")
+# Inner halves stay on the subframe; the outer halves above hinge with the hub at |x| 0.495
+rr_links_inner_r = m_link([
+  tube([(-0.262, 1.288, 0.196), (-0.495, 1.2745, 0.200)], r=0.0137, segs=14),
+  cyl(0.024, 0.040, segs=18, axis=y) | move(-0.262, 1.288, 0.196),
+  tube([(-0.350, 1.052, 0.200), (-0.495, 1.0503, 0.2026)], r=0.0137, segs=14),
+  cyl(0.024, 0.040, segs=18, axis=y) | move(-0.350, 1.052, 0.200)
+]) | group("suspension/rear_right")
+rr_link_bolts_r = m_mach_alu([
+  cyl(0.013, 0.052, segs=6, axis=y) | move(-0.262, 1.288, 0.196),
+  cyl(0.013, 0.052, segs=6, axis=y) | move(-0.350, 1.052, 0.200)
+]) | group("suspension/rear_right")
+
+rr_upright_l = m_cast_alu([
+  tube([(0.696, 1.120, 0.422), (0.715, 1.120, 0.308), (0.706, 1.120, 0.212)], r=0.022, segs=12),
+  tube([(0.708, 1.236, 0.212), (0.712, 1.150, 0.222), (0.708, 1.060, 0.212)], r=0.018, segs=12),
+  tube([(0.712, 1.150, 0.240), (0.705, 1.190, 0.348)], r=0.014, segs=10),
+  tube([(0.700, 1.180, 0.216), (0.622, 1.185, 0.210)], r=0.013, segs=10),
+  cyl(0.056, 0.044, segs=22, axis=x) | move(0.722, 1.120, 0.308),
+  tube([(0.714, 1.105, 0.312), (0.724, 1.022, 0.348)], r=0.012, segs=10)
+]) | group("suspension/rear_left")
+rr_upright_r = m_cast_alu([
+  tube([(-0.696, 1.120, 0.422), (-0.715, 1.120, 0.308), (-0.706, 1.120, 0.212)], r=0.022, segs=12),
+  tube([(-0.708, 1.236, 0.212), (-0.712, 1.150, 0.222), (-0.708, 1.060, 0.212)], r=0.018, segs=12),
+  tube([(-0.712, 1.150, 0.240), (-0.705, 1.190, 0.348)], r=0.014, segs=10),
+  tube([(-0.700, 1.180, 0.216), (-0.622, 1.185, 0.210)], r=0.013, segs=10),
+  cyl(0.056, 0.044, segs=22, axis=x) | move(-0.722, 1.120, 0.308),
+  tube([(-0.714, 1.105, 0.312), (-0.724, 1.022, 0.348)], r=0.012, segs=10)
+]) | group("suspension/rear_right")
+
+rr_shield_l = m_steel_dk([
+  cyl(0.153, 0.008, segs=28, axis=x) | move( 0.741, 1.120, 0.308),
+  cyl(0.074, 0.022, segs=24, axis=x) | move( 0.752, 1.120, 0.308)
+]) | group("suspension/rear_left")
+rr_shield_r = m_steel_dk([
+  cyl(0.153, 0.008, segs=28, axis=x) | move(-0.741, 1.120, 0.308),
+  cyl(0.074, 0.022, segs=24, axis=x) | move(-0.752, 1.120, 0.308)
+]) | group("suspension/rear_right")
+rr_hub_nut_l = m_gold_zinc(cyl(0.019, 0.026, segs=6, axis=x) | move( 0.755, 1.120, 0.308)) | group("suspension/rear_left")
+rr_hub_nut_r = m_gold_zinc(cyl(0.019, 0.026, segs=6, axis=x) | move(-0.755, 1.120, 0.308)) | group("suspension/rear_right")
+# Drop links from the bar's ends to the rear lower links
+rr_droplink_l = m_gold_zinc([tube([(1 * 0.594, 1.262, 0.262), (1 * 0.596, 1.260, 0.212)], r=0.0058, segs=10), sphere(0.0128, segs=14, rings=10) | move(1 * 0.594, 1.262, 0.262), cyl(0.0085, 0.010, segs=6) | move(1 * 0.594, 1.262, 0.277), sphere(0.0118, segs=14, rings=10) | move(1 * 0.596, 1.260, 0.218)]) | group("suspension/rear_left")
+rr_droplink_r = m_gold_zinc([tube([(-1 * 0.594, 1.262, 0.262), (-1 * 0.596, 1.260, 0.212)], r=0.0058, segs=10), sphere(0.0128, segs=14, rings=10) | move(-1 * 0.594, 1.262, 0.262), cyl(0.0085, 0.010, segs=6) | move(-1 * 0.594, 1.262, 0.277), sphere(0.0118, segs=14, rings=10) | move(-1 * 0.596, 1.260, 0.218)]) | group("suspension/rear_right")
+
+# Inner pivots of the upper, trailing & camber links: bushes in plates that stand on the subframe
+rr_link_mounts = m_subframe([box(0.010, 0.060, 0.170) | move(s * 0.424, 1.262, 0.275) for s in [-1, 1]]
+  + [box(0.030, 0.005, 0.060) | move(s * 0.436, 1.262 + d, 0.330) for s, d in [(1, 0.024), (1, -0.024), (-1, 0.024), (-1, -0.024)]]
+  + [box(0.010, 0.056, 0.080) | move(s * 0.464, 0.945, 0.222) for s in [-1, 1]]
+  + [box(0.030, 0.056, 0.070) | move(s * 0.500, 1.085, 0.448) for s in [-1, 1]]) | group("suspension/rear_subframe_diff")
+rr_link_bushes = m_rubber([cyl(0.0190, 0.040, segs=18, axis=y) | move(s * 0.440, 1.262, 0.330) for s in [-1, 1]]
+  + [cyl(0.0160, 0.036, segs=18, axis=y) | move(s * 0.480, 0.945, 0.232) for s in [-1, 1]]
+  + [cyl(0.0190, 0.044, segs=18, axis=y) | move(s * 0.518, 1.085, 0.435) for s in [-1, 1]]) | group("suspension/rear_subframe_diff")
+
+# Rear Bilstein Yellow Monotube Coilovers: (±0.608, 1.185, 0.212) -> (±0.562, 1.195, 0.598)
+rr_bil_body_l  = m_bilstein_yel(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.05), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.60)], r=0.022, segs=20)) | group("suspension/rear_left")
+rr_bil_band_l  = m_bilstein_blu(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.22), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.28)], r=0.023, segs=20)) | group("suspension/rear_left")
+rr_bil_eye_l   = m_steel_dk(cyl(0.016, 0.034, segs=16, axis=y) | move( 0.608, 1.185, 0.212)) | group("suspension/rear_left")
+rr_bil_shaft_l = m_chrome_tip(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.58), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.96)], r=0.008, segs=12)) | group("suspension/rear_left")
+rr_bil_bump_l  = m_bump_yel(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.68), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.80)], r=0.016, segs=14)) | group("suspension/rear_left")
+rr_perch_lo_l  = m_mach_alu(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.36), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.40)], r=0.044, segs=22)) | group("suspension/rear_left")
+rr_perch_hi_l  = m_subframe(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.90), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.95)], r=0.045, segs=22)) | group("suspension/rear_left")
+rr_tophat_l    = m_subframe(tube([_seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.95), _seg_pt( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 1.01)], r=0.052, segs=22)) | group("suspension/rear_left")
+rr_coil_l      = m_spring_blk(tube(_coil_path( 0.608, 1.185, 0.212,  0.562, 1.195, 0.598, 0.9930, 0.0,  0.1180,  0.0030, -0.9997, -0.0256, 0.39, 0.91, 7.0, 0.0385, 80), r=0.0055, segs=8)) | group("suspension/rear_left")
+
+rr_bil_body_r  = m_bilstein_yel(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.05), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.60)], r=0.022, segs=20)) | group("suspension/rear_right")
+rr_bil_band_r  = m_bilstein_blu(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.22), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.28)], r=0.023, segs=20)) | group("suspension/rear_right")
+rr_bil_eye_r   = m_steel_dk(cyl(0.016, 0.034, segs=16, axis=y) | move(-0.608, 1.185, 0.212)) | group("suspension/rear_right")
+rr_bil_shaft_r = m_chrome_tip(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.58), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.96)], r=0.008, segs=12)) | group("suspension/rear_right")
+rr_bil_bump_r  = m_bump_yel(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.68), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.80)], r=0.016, segs=14)) | group("suspension/rear_right")
+rr_perch_lo_r  = m_mach_alu(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.36), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.40)], r=0.044, segs=22)) | group("suspension/rear_right")
+rr_perch_hi_r  = m_subframe(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.90), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.95)], r=0.045, segs=22)) | group("suspension/rear_right")
+rr_tophat_r    = m_subframe(tube([_seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.95), _seg_pt(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 1.01)], r=0.052, segs=22)) | group("suspension/rear_right")
+rr_coil_r      = m_spring_blk(tube(_coil_path(-0.608, 1.185, 0.212, -0.562, 1.195, 0.598, 0.9930, 0.0, -0.1180, -0.0030, -0.9997, -0.0256, 0.39, 0.91, 7.0, 0.0385, 80), r=0.0055, segs=8)) | group("suspension/rear_right")
+
+# --- Rear Red Floating Single-Piston Calipers (Sculpted Curved Crescent, leading arc 162°) ---
+# Leading arc centered at pi - 0.314 = 2.827 rad (span 2.26..3.39 rad = 65° crescent!)
+cal_rl_base = m_brembo_red([
+  extrude2d(_brembo_poly(0.102, 0.163, 2.26, 3.39, 18), 0.770, 0.786) | rot(0, 90, 0) | move(0.0, 1.120, 0.308),
+  extrude2d(_brembo_poly(0.102, 0.163, 2.26, 3.39, 18), 0.730, 0.750) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)
+]) | group("suspension/calipers_rear")
+cal_rl_face = m_brembo_red(extrude2d(_brembo_poly(0.110, 0.150, 2.40, 3.25, 14), 0.784, 0.792) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)) | group("suspension/calipers_rear")
+cal_rl_brg  = m_brembo_red([
+  extrude2d(_arc_poly(0.150, 0.165, 2.34, 2.66, 6), 0.732, 0.786) | rot(0, 90, 0) | move(0.0, 1.120, 0.308),
+  extrude2d(_arc_poly(0.150, 0.165, 2.98, 3.30, 6), 0.732, 0.786) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)
+]) | group("suspension/calipers_rear")
+cal_rl_pis  = m_brembo_red(cyl(0.024, 0.026, segs=16, axis=x) | move(0.718, 1.000, 0.347)) | group("suspension/calipers_rear")
+cal_rl_pk   = m_gold_zinc(box(0.018, 0.044, 0.014) | rot(-18, 0, 0) | move(0.712, 0.986, 0.386)) | group("suspension/calipers_rear")
+cal_rl_pad  = m_steel_dk([
+  extrude2d(_arc_poly(0.108, 0.148, 2.42, 3.22, 12), 0.747, 0.752) | rot(0, 90, 0) | move(0.0, 1.120, 0.308),
+  extrude2d(_arc_poly(0.108, 0.148, 2.42, 3.22, 12), 0.768, 0.773) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)
+]) | group("suspension/calipers_rear")
+cal_rl_hos  = m_stainless(tube(bezier([( 0.720, 0.991, 0.377), ( 0.648, 1.005, 0.398), ( 0.562, 0.985, 0.455)], segs=14), r=0.004, segs=8)) | group("suspension/calipers_rear")
+
+cal_rr_base = m_brembo_red([
+  extrude2d(_brembo_poly(0.102, 0.163, 2.26, 3.39, 18), -0.786, -0.770) | rot(0, 90, 0) | move(0.0, 1.120, 0.308),
+  extrude2d(_brembo_poly(0.102, 0.163, 2.26, 3.39, 18), -0.750, -0.730) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)
+]) | group("suspension/calipers_rear")
+cal_rr_face = m_brembo_red(extrude2d(_brembo_poly(0.110, 0.150, 2.40, 3.25, 14), -0.792, -0.784) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)) | group("suspension/calipers_rear")
+cal_rr_brg  = m_brembo_red([
+  extrude2d(_arc_poly(0.150, 0.165, 2.34, 2.66, 6), -0.786, -0.732) | rot(0, 90, 0) | move(0.0, 1.120, 0.308),
+  extrude2d(_arc_poly(0.150, 0.165, 2.98, 3.30, 6), -0.786, -0.732) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)
+]) | group("suspension/calipers_rear")
+cal_rr_pis  = m_brembo_red(cyl(0.024, 0.026, segs=16, axis=x) | move(-0.718, 1.000, 0.347)) | group("suspension/calipers_rear")
+cal_rr_pk   = m_gold_zinc(box(0.018, 0.044, 0.014) | rot(-18, 0, 0) | move(-0.712, 0.986, 0.386)) | group("suspension/calipers_rear")
+cal_rr_pad  = m_steel_dk([
+  extrude2d(_arc_poly(0.108, 0.148, 2.42, 3.22, 12), -0.752, -0.747) | rot(0, 90, 0) | move(0.0, 1.120, 0.308),
+  extrude2d(_arc_poly(0.108, 0.148, 2.42, 3.22, 12), -0.773, -0.768) | rot(0, 90, 0) | move(0.0, 1.120, 0.308)
+]) | group("suspension/calipers_rear")
+cal_rr_hos  = m_stainless(tube(bezier([(-0.720, 0.991, 0.377), (-0.648, 1.005, 0.398), (-0.562, 0.985, 0.455)], segs=14), r=0.004, segs=8)) | group("suspension/calipers_rear")
+
+# ==============================================================================
+# 5. REAR DIFFUSER PANEL & QUAD TIPS
+#    Tips seated inside measured cutout notches: X = ±0.41..0.53, Z = 0.25..0.34
+#    The diffuser is one smooth panel falling forward from under the lamp, deeper at each end
+# ==============================================================================
+
+# Panel height falls with t (0 = lip under the lamp, 1 = lower front edge); a foot at |x| 0.27..0.35 hangs lower
+def _foot(x) = clamp((abs(x) - 0.245) / 0.03, 0.0, 1.0)
+def _dif(x, t) = (x, 1.974 - 0.24 * x * x - 0.165 * t, 0.287 - (0.062 + 0.024 * _foot(x)) * pow(t, 0.85))
+diff_tray = m_diffuser_blk(sheet(
+  [[_dif(-0.355 + 0.71 * i / 48, k / 9) for i in range(49)] for k in range(10)]
+  + [[(-0.355 + 0.71 * i / 48, 1.798 - 0.24 * pow(-0.355 + 0.71 * i / 48, 2), 0.236 - 0.024 * _foot(-0.355 + 0.71 * i / 48)) for i in range(49)]],
+  t=0.004)) | group("suspension/abarth_diffuser")
+diff_screws = m_steel_dk([cyl(0.008, 0.008, segs=16) | rot(-20, 0, 0) | move(s * 0.105, 1.930, 0.262) for s in [-1, 1]]) | group("suspension/abarth_diffuser")
+
+# --- Quad Rolled Chrome Tips (pipes & silencer are in assets/js/underbody.js, buildExhaust) ---
+
+# Left (+X) rolled-edge staggered quad tips
+exh_tips_l = m_chrome_tip([
+  pipe(0.0255, 0.0218, 0.112, segs=28) | rot(90, 0, 0) | move( 0.446, 1.940, 0.284),
+  torus(0.0236, 0.0022, segs=28, rings=10) | rot(90, 0, 0) | move( 0.446, 1.994, 0.284),
+  pipe(0.0255, 0.0218, 0.098, segs=28) | rot(90, 0, 0) | move( 0.506, 1.919, 0.282),
+  torus(0.0236, 0.0022, segs=28, rings=10) | rot(90, 0, 0) | move( 0.506, 1.966, 0.282)
+]) | group("suspension/abarth_exhaust")
+exh_soot_l = m_soot([
+  cyl(0.0215, 0.088, segs=24, axis=y) | move( 0.446, 1.944, 0.284),
+  cyl(0.0215, 0.076, segs=24, axis=y) | move( 0.506, 1.922, 0.282)
+]) | group("suspension/abarth_exhaust")
+
+# Right (-X) rolled-edge staggered quad tips
+exh_tips_r = m_chrome_tip([
+  pipe(0.0255, 0.0218, 0.112, segs=28) | rot(90, 0, 0) | move(-0.446, 1.940, 0.284),
+  torus(0.0236, 0.0022, segs=28, rings=10) | rot(90, 0, 0) | move(-0.446, 1.994, 0.284),
+  pipe(0.0255, 0.0218, 0.098, segs=28) | rot(90, 0, 0) | move(-0.506, 1.919, 0.282),
+  torus(0.0236, 0.0022, segs=28, rings=10) | rot(90, 0, 0) | move(-0.506, 1.966, 0.282)
+]) | group("suspension/abarth_exhaust")
+exh_soot_r = m_soot([
+  cyl(0.0215, 0.088, segs=24, axis=y) | move(-0.446, 1.944, 0.284),
+  cyl(0.0215, 0.076, segs=24, axis=y) | move(-0.506, 1.922, 0.282)
+]) | group("suspension/abarth_exhaust")

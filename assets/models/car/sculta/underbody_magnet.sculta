@@ -1,0 +1,46 @@
+# Giant cartoon horseshoe magnet that hangs over the car (see setupUnderView in underbody.js).
+# Origin: middle of the gap, on the plane of the two tips. Legs straddle the cabin: one tip over
+# the hood, one over the trunk lid. Z up, -Y toward the car's nose, metres.
+# Flat toon colours & the black outline are made in underbody.js from the material names.
+
+_R    = 1.375   # centreline radius of the bend
+_T    = 0.275   # half thickness of a leg (along the car)
+_W    = 0.310   # half width of a leg (across the car)
+_C    = 0.085   # corner radius of the section
+_TIP  = 0.430   # height of the silver ends
+_LEG  = 0.800   # height where the bend starts
+
+def m_red(s)    = s | mat("magnet_red", color=(0.80, 0.03, 0.03), roughness=0.45)
+def m_silver(s) = s | mat("magnet_silver", color=(0.80, 0.82, 0.86), roughness=0.35)
+def m_shine(s)  = s | mat("magnet_shine", color=(1.0, 0.72, 0.70), roughness=0.5)
+def m_bolt(s)   = s | mat("magnet_bolt", color=(1.0, 0.82, 0.05), roughness=0.5)
+
+# Rounded rectangle, counter-clockwise
+def corner(cx, cy, r, a0) = [(cx + r * cos(rad(a0 + 15 * i)), cy + r * sin(rad(a0 + 15 * i))) for i in range(7)]
+def rr(w, h, r) = corner(w - r, h - r, r, 0) + corner(-w + r, h - r, r, 90) + corner(-w + r, -h + r, r, 180) + corner(w - r, -h + r, r, 270)
+
+def bend(x, r, a0, a1, n) = [(x, r * cos(rad(a0 + (a1 - a0) * i / n)), _LEG + r * sin(rad(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+horseshoe = m_red(sweep(rr(_T, _W, _C), [(0, _R, _TIP), (0, _R, 0.62)] + bend(0, _R, 0, 180, 48) + [(0, -_R, 0.62), (0, -_R, _TIP)])) | group("magnet")
+
+# Silver ends, a little fatter than the legs so the join reads as a step
+def tip(y) = m_silver(extrude2d(rr(_W + 0.022, _T + 0.022, _C + 0.02), 0.0, _TIP + 0.012) | bevel(top_rim, 0.012) | bevel(bottom_rim, 0.035, segs=3) | move(0, y, 0))
+tip_front = tip(-_R) | group("magnet")
+tip_rear  = tip(_R) | group("magnet")
+
+# Flat shape drawn on (along the car, up) & given a thickness across the car
+def upright(s) = s | rot(90, 0, 0) | rot(0, 0, 90)
+
+# Painted-on gleam: a long streak & a dot on each flat side, on the end facing the nose
+def edge(r, a0, a1, w) = [((r + w * sin(rad(180 * i / 16))) * cos(rad(a0 + (a1 - a0) * i / 16)), _LEG + (r + w * sin(rad(180 * i / 16))) * sin(rad(a0 + (a1 - a0) * i / 16))) for i in range(17)]
+def gleam(a0, a1) = m_shine(upright(extrude2d(edge(_R + 0.09, a1, a0, 0.055) + edge(_R + 0.09, a0 + 0.2, a1 - 0.2, -0.055), -_W - 0.006, _W + 0.006)))
+shine_long = gleam(106, 150) | group("magnet")
+shine_dot  = gleam(156, 165) | group("magnet")
+
+# Lightning bolts under each tip, flickering while it pulls
+def zig(s) = [(0.06 * s, 0.0), (0.17 * s, 0.0), (0.09 * s, -0.20 * s), (0.18 * s, -0.20 * s), (-0.09 * s, -0.62 * s), (-0.01 * s, -0.31 * s), (-0.11 * s, -0.31 * s)]
+def bolt(y, x, s) = m_bolt(upright(extrude2d(zig(s), -0.02, 0.02)) | move(x, y, -0.10))
+bolt_front_1 = bolt(-_R - 0.12, 0.16, 1.0) | group("bolts_a")
+bolt_front_2 = bolt(-_R + 0.12, -0.16, 0.8) | group("bolts_b")
+bolt_rear_1  = bolt(_R - 0.12, 0.16, 0.8) | group("bolts_b")
+bolt_rear_2  = bolt(_R + 0.12, -0.16, 1.0) | group("bolts_a")
