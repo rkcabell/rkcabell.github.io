@@ -29,13 +29,13 @@ protected: true
 </script>
 
 <div id="heading" class="car-showcase-header">
-  <h1>2017 Fiat 124 Spider Abarth</h1>
+  <h1>2019 Fiat 124 Spider Abarth</h1>
   <p class="car-showcase-subtitle">1.4L MultiAir Turbo &middot; Bilstein Coilovers &middot; Brembo 4-Piston Brakes &middot; Quad Exhaust</p>
   <div class="border"></div>
 </div>
 
 <div id="progress-container" class="car-stage-shell">
-  <div id="three-container" class="car-viewport" aria-label="Interactive 3D 2017 Fiat 124 Spider Abarth viewer">
+  <div id="three-container" class="car-viewport" aria-label="Interactive 3D 2019 Fiat 124 Spider Abarth viewer">
     <div id="progress" class="car-loading-overlay" role="status" aria-live="polite">
       <span id="progress-text">Spooling turbo...</span>
     </div>

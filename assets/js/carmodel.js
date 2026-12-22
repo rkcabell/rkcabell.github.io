@@ -5,7 +5,7 @@ import { createSettings } from './carsettings.js'
 import { setupMenu } from './carmenu.js'
 
 // ============================================================================
-// 2017 Fiat 124 Spider Abarth — Step 4 Hybrid Interactive 3D Showcase
+// 2019 Fiat 124 Spider Abarth — Step 4 Hybrid Interactive 3D Showcase
 //   Step 2: 1.4L MultiAir Turbo Engine Bay & hood liner (built in enginebay.js)
 //   Step 3: Suspension, Bilstein Coilovers, Brembo Calipers & Quad Exhaust
 //           (suspension_abarth.glb + abarth_wheel.glb)
@@ -153,7 +153,7 @@ const ENGINE_PARTS = [
       ['Finish', 'Satin black'],
       ['Mounts', 'Two towers, two cowl studs']
     ],
-    manualRef: '2017 124 Spider Abarth OEM Equipment'
+    manualRef: '2019 124 Spider Abarth OEM Equipment'
   },
   {
     id: 'turbocharger',
@@ -479,7 +479,7 @@ const CHASSIS_PARTS = [
       ['Muffler', 'Transverse, two pressed stainless shells'],
       ['Rated Output', '164 hp (+4 hp vs. Classica/Lusso)']
     ],
-    manualRef: '2017 US-Spec 124 Spider Abarth Equipment'
+    manualRef: '2019 US-Spec 124 Spider Abarth Equipment'
   },
   {
     id: 'abarth_diffuser',
