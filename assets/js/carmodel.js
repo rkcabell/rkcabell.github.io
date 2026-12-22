@@ -1,8 +1,14 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createSettings } from './carsettings.js'
 import { setupMenu } from './carmenu.js'
+import { createShaderWarmup } from './carshaders.js'
+import { createRedraw } from './carredraw.js'
+import { BEHIND_GLASS, limitRefraction } from './carglass.js'
+import { createSignals } from './carsignals.js'
+import { buildLampInside } from './taillamp.js'
 
 // ============================================================================
 // 2019 Fiat 124 Spider Abarth — Step 4 Hybrid Interactive 3D Showcase
@@ -661,6 +667,7 @@ renderer.setSize(container.clientWidth, container.clientHeight)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 container.appendChild(renderer.domElement)
+limitRefraction(renderer)
 
 const scene = new THREE.Scene()
 scene.fog = new THREE.Fog(0x0d1015, 11, 28)
@@ -775,6 +782,8 @@ const tailRubyLightR = new THREE.PointLight(0xff1232, 0.55, 1.2, 1.8)
 tailRubyLightR.position.set(-0.62, 0.72, -1.96)
 carRoot.add(tailRubyLightR)
 
+const signals = createSignals({ tailLights: { left: tailRubyLightL, right: tailRubyLightR } })
+
 // Studio PMREM reflection map + cut-gemstone diamond-facet bump map for ruby taillights
 const pmremGenerator = new THREE.PMREMGenerator(renderer)
 // Where the car is parked: floor, light, backdrop & the reflections that go with them
@@ -784,6 +793,7 @@ const scenery = createSettings({
 const { rubyEnvMap, lensEnvMap } = scenery
 setupMenu(scenery, {
   takePhoto,
+  signals,
   readouts: () => ({
     hood: Math.abs(THREE.MathUtils.radToDeg(hoodPivot.rotation.x)),
     trunk: Math.abs(THREE.MathUtils.radToDeg(trunkPivot.rotation.x)),
@@ -1244,6 +1254,15 @@ function applyRubyTaillightMaterials(carExterior) {
     side: THREE.DoubleSide
   })
 
+  // The big lamps' lens is thinner & clearer than the solid ruby, to show what taillamp.js puts behind it
+  const rubyLensMat = rubyCrystalMat.clone()
+  rubyLensMat.color.set(0xe8303a)
+  rubyLensMat.emissiveIntensity = 0.03
+  rubyLensMat.transmission = 1
+  rubyLensMat.bumpScale = 0.0008
+  rubyLensMat.thickness = 0.004
+  rubyLensMat.roughness = 0.02
+
   const rubyInnerCrystalMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(0xa6081c),
     emissive: new THREE.Color(0x620012),
@@ -1285,30 +1304,21 @@ function applyRubyTaillightMaterials(carExterior) {
     envMapIntensity: 2.3
   })
 
-  // Include headlight_rear_part09_black_0 (inboard curved side face) and
-  // headlight_rear_part08_carpaint_0 (inside center face) so the entire taillight
-  // shell reads as one continuous piece of molded ruby red plastic
+  // As on the real car: ruby outside, a clear ring with a silver tray set back behind it (carsignals.js),
+  // body paint in the middle (applyGlossBodyPaint) & a black rim round the edge
   const outerRubyNames = new Set([
     'headlight_rear_part06_redglass_0',
-    'headlight_rear_part08_carpaint_0',
-    'headlight_rear_part09_black_0',
     'stoplight_rear_part03_redglass_0',
     'driving_light_rear_part05_redglass_0'
   ])
   const innerCrystalNames = new Set([
-    'headlight_rear_part03_clearglass_0',
-    'headlight_rear_part07_clearglass_0',
     'stoplight_rear_part02_clearglass_0'
   ])
   const ledCoreNames = new Set([
-    'headlight_rear_LED01_clearglass_0',
-    'headlight_rear_LED02_clearglass_0',
     'stoplight_rear_LED_clearglass_0'
   ])
   const reflectorNames = new Set([
     'headlight_rear_part01_chrome_0',
-    'headlight_rear_part02_chrome_0',
-    'headlight_rear_part04_chrome_0',
     'headlight_rear_part05_chrome_0',
     'stoplight_rear_part01_chrome_0',
     'driving_light_rear_part01_chrome_0',
@@ -1316,6 +1326,20 @@ function applyRubyTaillightMaterials(carExterior) {
     'driving_light_rear_part03_chrome_0',
     'driving_light_rear_part07_chrome_0'
   ])
+
+  // Behind the painted inside of the lamp (taillamp.js), where nobody can see them: 155,000 triangles
+  const sealedInNames = new Set([
+    'headlight_rear_LED01_clearglass_0',
+    'headlight_rear_LED02_clearglass_0',
+    'headlight_rear_part02_chrome_0',
+    'headlight_rear_part04_chrome_0'
+  ])
+  const seenThroughRuby = new Set([
+    'headlight_rear_part03_clearglass_0',
+    'headlight_rear_part08_carpaint_0',
+    'headlight_rear_part09_black_0'
+  ])
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x08080a, roughness: 0.25, envMap: rubyEnvMap, envMapIntensity: 0.5 })
 
   // scene.gltf taillight meshes ship with zeroed (0,0) UVs; project continuous spatial UVs
   // so the ruby facet bump flows seamlessly across outer lens, inner bevel, and inside face
@@ -1336,9 +1360,13 @@ function applyRubyTaillightMaterials(carExterior) {
 
   carExterior.traverse(child => {
     if (!child.isMesh) return
+    // The glass refracts the parts of the lamp & nothing else (carglass.js)
+    if ([outerRubyNames, innerCrystalNames, ledCoreNames, reflectorNames, seenThroughRuby].some(names => names.has(child.name))) {
+      child.layers.enable(BEHIND_GLASS)
+    }
     if (outerRubyNames.has(child.name)) {
       assignContinuousRubyUVs(child)
-      child.material = rubyCrystalMat
+      child.material = child.name === 'headlight_rear_part06_redglass_0' ? rubyLensMat : rubyCrystalMat
     } else if (innerCrystalNames.has(child.name)) {
       assignContinuousRubyUVs(child)
       child.material = rubyInnerCrystalMat
@@ -1346,7 +1374,21 @@ function applyRubyTaillightMaterials(carExterior) {
       child.material = rubyLedCoreMat
     } else if (reflectorNames.has(child.name)) {
       child.material = rubyReflectorChromeMat
+    } else if (child.name === 'headlight_rear_part09_black_0') {
+      child.material = rimMat
+    } else if (sealedInNames.has(child.name)) {
+      child.visible = false
     }
+  })
+  const lens = carExterior.getObjectByName('headlight_rear_part06_redglass_0')
+  lens.castShadow = false // or the inside would be dark
+  buildLampInside({ lens, leds: carExterior.getObjectByName('headlight_rear_LED01_clearglass_0'), carRoot, envMap: rubyEnvMap })
+  signals.dressTail({
+    carRoot,
+    tray: carExterior.getObjectByName('headlight_rear_part03_clearglass_0'),
+    cover: carExterior.getObjectByName('headlight_rear_part07_clearglass_0'),
+    clearGlass: createClearGlassMaterial({ tint: 0.04, reflection: 1.0, roughness: 0.03 }),
+    envMap: crystalEnvMap
   })
 }
 
@@ -1528,7 +1570,6 @@ function applyTrunkFinishes(root) {
 }
 
 // Glossy clear coat over a slightly deeper red (stock carpaint was matte, roughness 0.75).
-// Run after applyRubyTaillightMaterials, which claims one carpaint piece for the taillights.
 function createBodyPaintMaterial() {
   return new THREE.MeshPhysicalMaterial({
     name: 'carpaint',
@@ -4211,7 +4252,70 @@ function indexSuspensionMeshes(root) {
 // ============================================================================
 // Load Exterior GLTF, Step 2 Engine Bay GLB & Step 3 Suspension GLB
 // ============================================================================
-const loader = new GLTFLoader().setPath('assets/models/car/')
+const loader = new GLTFLoader().setPath('assets/models/car/').setMeshoptDecoder(MeshoptDecoder)
+
+// Imports a module & counts it as loading until use(module) is done with it
+function bring(file, use) {
+  loader.manager.itemStart(file)
+  return import(file).then(use).finally(() => loader.manager.itemEnd(file))
+}
+
+// The car is first drawn once every part is in & its shaders are ready (carshaders.js says why).
+// A part that is slow to arrive holds it up for so long at most.
+const LONGEST_WAIT = 20000 // ms
+const allPartsIn = new Promise(resolve => { loader.manager.onLoad = resolve })
+const warmUp = createShaderWarmup({ renderer, scene, camera })
+let drawing = false
+const redraw = createRedraw({ scene, camera, renderer, controls, container, scenery })
+
+async function showCar() {
+  await Promise.race([allPartsIn, new Promise(resolve => setTimeout(resolve, LONGEST_WAIT))])
+  await warmUp.everything(share => { progressText.textContent = `Warming up... ${Math.round(share * 100)}%` })
+  drawing = true
+  progressOverlay.classList.add('is-hidden')
+  // What applyMeshOpacity fades
+  warmUp.fading([
+    state.coverMeshes,
+    trunkItems.tireKit.meshes,
+    trunkItems.jack.coverMeshes,
+    Object.values(removableAssemblies).map(assembly => assembly.slots.map(slot => slot.meshes))
+  ].flat(3))
+}
+
+// What can be seen of the engine & trunk with the lids shut, through the grille, the wheel arches & in the
+// floor. Everything else in there is left out until its lid opens. Found by drawing the closed car from 240
+// places all round it: a new part that shows from outside belongs in this list.
+const SEEN_WITH_LIDS_SHUT = new Set([
+  'bay_walls', 'bay_wall_foot', 'bay_floor', 'bay_floor_rear', 'bay_shell', 'bay_firewall', 'bay_firewall_foot',
+  'bay_radiator_baffles', 'fmic_core', 'fmic_tanks', 'rad_lower_support', 'rad_lower_mounts', 'rad_shroud',
+  'rad_tanks', 'rad_hose_lower', 'charge_pipe_hot', 'charge_pipe_cold', 'eng_sump', 'eng_crankcase', 'eng_block',
+  'eng_mount', 'eng_mount_arm', 'eng_starter', 'eng_compressor', 'eng_pulleys', 'eng_timing_cover',
+  'eng_timing_lower', 'turbo_downpipe', 'fuse_box_tub', 'fuse_box_lid', 'fuse_box_base', 'washer_bottle',
+  'coolant_bottle', 'batt_sleeve', 'batt_tray', 'ecu_bracket', 'brake_lines',
+  'cb_deck', 'cb_tub', 'cb_jack_walls', 'cb_jack_cap', 'cb_weatherstrip'
+])
+const behindLids = { hood: { meshes: [], shown: true }, trunk: { meshes: [], shown: true } }
+
+function putBehindLid(lid, ...roots) {
+  for (const root of roots) {
+    root.traverse(child => {
+      if (!child.isMesh || !child.visible || SEEN_WITH_LIDS_SHUT.has(child.name)) return
+      child.visible = behindLids[lid].shown
+      behindLids[lid].meshes.push(child)
+    })
+  }
+}
+
+function hideBehindLids() {
+  // With wheels off or the car in the air you can look in from the side or below
+  const open = state.wheelsRemoved || removableAssemblies.wheels.progress > 0 || carRoot.position.y > 0.01
+  const shown = { hood: open || state.hoodProgress > 0, trunk: open || state.trunkProgress > 0 }
+  for (const [name, lid] of Object.entries(behindLids)) {
+    if (lid.shown === shown[name]) continue
+    lid.shown = shown[name]
+    for (const mesh of lid.meshes) mesh.visible = lid.shown
+  }
+}
 
 function showStatusNotice(message) {
   statusBanner.textContent = message
@@ -4219,26 +4323,26 @@ function showStatusNotice(message) {
 }
 
 function loadHoodLiner() {
-  import('./enginebay.js')
-    .then(m => {
-      const liner = m.buildHoodLiner({ envMap: rubyEnvMap })
-      liner.traverse(child => {
-        if (child.isMesh) {
-          child.castShadow = true
-          child.receiveShadow = true
-        }
-      })
-
-      // Attach at neutral hood angle so it moves in lockstep with hoodPivot even if hood is already open
-      const savedHoodRotX = hoodPivot.rotation.x
-      hoodPivot.rotation.x = 0
-      carRoot.add(liner)
-      carRoot.updateMatrixWorld(true)
-      hoodPivot.attach(liner)
-      hoodPivot.rotation.x = savedHoodRotX
-      hoodPivot.updateMatrixWorld(true)
+  bring('./enginebay.js', m => {
+    const liner = m.buildHoodLiner({ envMap: rubyEnvMap })
+    liner.traverse(child => {
+      if (child.isMesh) {
+        child.castShadow = true
+        child.receiveShadow = true
+      }
     })
-    .catch(err => console.warn('Hood liner could not be built:', err))
+
+    // Attach at neutral hood angle so it moves in lockstep with hoodPivot even if hood is already open
+    const savedHoodRotX = hoodPivot.rotation.x
+    hoodPivot.rotation.x = 0
+    carRoot.add(liner)
+    carRoot.updateMatrixWorld(true)
+    hoodPivot.attach(liner)
+    hoodPivot.rotation.x = savedHoodRotX
+    hoodPivot.updateMatrixWorld(true)
+    putBehindLid('hood', liner)
+  })
+  .catch(err => console.warn('Hood liner could not be built:', err))
 }
 
 function indexTrunkBayMeshes(root) {
@@ -4342,6 +4446,7 @@ function loadTrunkLiner() {
       trunkPivot.position.copy(savedTrunkPos)
       trunkPivot.updateMatrixWorld(true)
       state.trunkLinerRoot = liner
+      putBehindLid('trunk', liner)
     },
     undefined,
     err => {
@@ -4352,7 +4457,7 @@ function loadTrunkLiner() {
 
 function loadTrunkBay() {
   loader.load(
-    'glb/trunk_bay.glb?v=step6c',
+    'glb/trunk_bay.glb?v=step6e',
     gltf => {
       const bay = gltf.scene
       bay.name = 'sculta_trunk_bay'
@@ -4362,6 +4467,7 @@ function loadTrunkBay() {
       state.trunkBayLoaded = true
       applyTrunkFinishes(bay)
       indexTrunkBayMeshes(bay)
+      putBehindLid('trunk', bay, tireKitPivot, jackPivot)
     },
     undefined,
     err => {
@@ -4372,18 +4478,18 @@ function loadTrunkBay() {
 }
 
 function loadEngineBay() {
-  import('./enginebay.js')
-    .then(m => {
-      const bay = m.buildEngineBay({ carExterior: state.exteriorRoot, envMap: rubyEnvMap })
-      carRoot.add(bay)
-      state.engineBayRoot = bay
-      state.engineBayLoaded = true
-      indexEngineBayMeshes(bay)
-    })
-    .catch(err => {
-      console.warn('Engine bay could not be built:', err)
-      showStatusNotice('Engine bay could not be loaded.')
-    })
+  bring('./enginebay.js', m => {
+    const bay = m.buildEngineBay({ carExterior: state.exteriorRoot, envMap: rubyEnvMap })
+    carRoot.add(bay)
+    state.engineBayRoot = bay
+    state.engineBayLoaded = true
+    indexEngineBayMeshes(bay)
+    putBehindLid('hood', bay, coverPivot)
+  })
+  .catch(err => {
+    console.warn('Engine bay could not be built:', err)
+    showStatusNotice('Engine bay could not be loaded.')
+  })
 }
 
 function loadSuspensionAbarth() {
@@ -4651,6 +4757,7 @@ function loadCornerLights(carExterior) {
         child.castShadow = false
         if (child.material === mirror) tintAroundBulb(child)
       })
+      signals.dressFront(lights)
       // Plain grey inner shells & bulbs of scene.gltf
       for (const name of [
         'driving_light01_front_part03_clearglass_0',
@@ -4822,7 +4929,7 @@ function rigLeftWheelPopOff(carExterior) {
 }
 
 loader.load(
-  'scene.gltf',
+  'scene_packed.glb', // scene.gltf, made smaller by tools/pack_car.mjs
   gltf => {
     const carExterior = gltf.scene
     carExterior.name = 'exterior_scene_gltf'
@@ -4841,27 +4948,22 @@ loader.load(
     applyGlossBodyPaint(carExterior)
     applyCarbonTrim(carExterior)
     // Cabin detail lives in its own module
-    import('./carinterior.js')
-      .then(m => m.setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvMap, lensEnvMap }))
+    bring('./carinterior.js', m => m.setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvMap, lensEnvMap }))
       .catch(err => console.warn('Interior module could not be loaded:', err))
     // Soft top (geometry, raise/lower button & animation) lives in its own module
-    import('./softtop.js')
-      .then(m => m.setupSoftTop({ carRoot, carExterior, loader, renderer, rubyEnvMap, lensEnvMap }))
+    bring('./softtop.js', m => m.setupSoftTop({ carRoot, carExterior, loader, renderer, rubyEnvMap, lensEnvMap }))
       .catch(err => console.warn('Soft top module could not be loaded:', err))
     // Trunk lid hinges live in their own module
-    import('./trunkhinge.js')
-      .then(m => m.setupTrunkHinges({ carRoot, carExterior, trunkPivot, loader, renderer, rubyEnvMap, lensEnvMap }))
+    bring('./trunkhinge.js', m => m.setupTrunkHinges({ carRoot, carExterior, trunkPivot, loader, renderer, rubyEnvMap, lensEnvMap }))
       .catch(err => console.warn('Trunk hinge module could not be loaded:', err))
     // Underbody (floor, braces, driveline, exhaust) & the view from below live in their own module
-    import('./underbody.js')
-      .then(m => m.setupUnderbody({
+    bring('./underbody.js', m => m.setupUnderbody({
         scene, camera, controls, renderer, loader, carRoot, carExterior,
         groundMesh, floorRing, startCameraGlide, rubyEnvMap, lensEnvMap
       }))
       .catch(err => console.warn('Underbody module could not be loaded:', err))
     // Optional aftermarket parts (lip, wings, racks, hard top, exhaust, flares) live in their own module
-    import('./aftermarket.js')
-      .then(m => m.setupAftermarket({
+    bring('./aftermarket.js', m => m.setupAftermarket({
         scene, camera, controls, renderer, loader, carRoot, carExterior, trunkPivot, startCameraGlide,
         createBodyPaintMaterial, createCarbonTrimMaterial, assignBoxUVs, rubyEnvMap, lensEnvMap
       }))
@@ -4916,7 +5018,6 @@ loader.load(
 
     rigLeftWheelPopOff(carExterior)
 
-    progressOverlay.classList.add('is-hidden')
     updateHotspotStates()
     loadHoodLiner()
     loadEngineBay()
@@ -4928,6 +5029,7 @@ loader.load(
     loadCornerLights(carExterior)
     loadGrilleDetail('front_tow_cap.glb', 'sculta_front_tow_cap')
     loadGrilleDetail('grille_blanks.glb?v=2', 'sculta_grille_blanks')
+    showCar()
   },
   xhr => {
     if (xhr.total > 0) {
@@ -4949,7 +5051,8 @@ function handleResize() {
   const height = Math.max(container.clientHeight, 1)
   camera.aspect = width / height
   camera.updateProjectionMatrix()
-  renderer.setSize(width, height)
+  renderer.setSize(width, height) // empties the canvas
+  redraw.wake()
 }
 
 window.addEventListener('resize', handleResize)
@@ -4984,12 +5087,11 @@ function updateHotspotPositions() {
   const height = container.clientHeight
   if (width <= 0 || height <= 0) return
 
-  carRoot.updateMatrixWorld(true)
-  hoodPivot.updateMatrixWorld(true)
+  hoodPivot.updateWorldMatrix(true, false)
   _projVec.copy(_hoodPinLocal).applyMatrix4(hoodPivot.matrixWorld)
   hoodHotspotEntry.worldPos.copy(_projVec)
 
-  trunkPivot.updateMatrixWorld(true)
+  trunkPivot.updateWorldMatrix(true, false)
   _projVec.copy(_trunkPinLocal).applyMatrix4(trunkPivot.matrixWorld)
   trunkHotspotEntry.worldPos.copy(_projVec)
 
@@ -5088,6 +5190,7 @@ function animate(now) {
   // Side inspection fill ramps gently when left wheels pop off
   const targetWheelLight = state.wheelsRemoved ? 1 : 0
   state.wheelLightLevel += (targetWheelLight - state.wheelLightLevel) * Math.min(1, dt * 6.0)
+  if (Math.abs(targetWheelLight - state.wheelLightLevel) < 0.001) state.wheelLightLevel = targetWheelLight
   wheelWellLight.intensity = 1.45 * state.wheelLightLevel
 
   // Bouncy engine cover animation (strictly lift >= 0)
@@ -5204,7 +5307,9 @@ function animate(now) {
 
   controls.update()
   updateHotspotPositions()
-  renderer.render(scene, camera)
+  hideBehindLids()
+  signals.update(now)
+  if (drawing) redraw.draw(now)
 }
 
 updateHotspotStates()

@@ -6,6 +6,9 @@
 import * as THREE from 'three'
 
 const HEIGHTS = { hinges: [0.387, 0.696], boot: 0.486, check: 0.565, latch: 0.61, pocket: 0.435, bumper: 0.70 }
+// The upright line both doors turn about. It clears the box wall at both hinges, and lets the skin's front
+// edge pass between the fender and the pillar.
+export const HINGE_AXIS = { x: 0.793, z: 0.446 }
 const PILLAR_Z = 0.5035 // rear face of the hinge pillar (jamb_front)
 const MARCH = 0.001
 const INSET = 24 // how far the box wall sits inside the skin's edge, in steps of MARCH
@@ -278,7 +281,7 @@ export function buildDoorShell({ side, skin, toCar, cardPath, materials }) {
 
   // Hinge end: two hinges, wiring boot and check strap. The far ends sit on the pillar.
   const links = []
-  const link = (name, height, x, geometry, material, lift) => {
+  const link = (name, height, x, geometry, material, lift, pillarX = x) => {
     const wall = onWall(2, height, Math.abs(rows[0][corners[2]].x) - x)
     const near = wall.frame.position.clone()
     near.z += lift
@@ -286,16 +289,24 @@ export function buildDoorShell({ side, skin, toCar, cardPath, materials }) {
     const mesh = new THREE.Mesh(geometry, material)
     mesh.name = name
     mesh.castShadow = true
-    links.push({ mesh, door: near, body: new THREE.Vector3(side * x, near.y, PILLAR_Z) })
+    links.push({ mesh, door: near, body: new THREE.Vector3(side * pillarX, near.y, PILLAR_Z) })
     return wall
   }
   for (const height of HEIGHTS.hinges) {
-    const wall = link('door_hinge_arm', height, 0.800, slab(0.009, 0.044, 0.003, 1).translate(0, 0, 0), materials.paint, 0.009)
+    // The arm is fixed to the pillar and ends on the axis, so it stands still. It leans inwards, clear of the skin's edge when open
+    const wall = link('door_hinge_arm', height, HINGE_AXIS.x, slab(0.009, 0.044, 0.003, 1), materials.paint, 0, 0.768)
+    const arm = links[links.length - 1]
+    arm.door.z = HINGE_AXIS.z
     put(wall.frame, slab(0.034, 0.100, 0.006, 0.0040), materials.paint, wall.cabin * 0.018)
     for (const y of [-0.040, 0.040]) put(wall.frame, disc(0.0070, 0.0050), materials.metal, wall.cabin * 0.024, y, 0.0045)
-    const pin = put(wall.frame, new THREE.CylinderGeometry(0.0070, 0.0070, 0.056, 24), materials.paint, 0, 0, 0.0085)
-    pin.name = 'door_hinge_pin'
     keep(wall.frame, 'door_hinge')
+    // Pin upright on the axis, held by an ear of the door's half above and below the arm
+    const knuckle = new THREE.Group()
+    knuckle.position.copy(arm.door)
+    put(knuckle, new THREE.CylinderGeometry(0.0055, 0.0055, 0.057, 24), materials.paint).name = 'door_hinge_pin'
+    const reach = Math.max(0.004, HINGE_AXIS.z - wall.frame.position.z + 0.004)
+    for (const y of [-0.0255, 0.0255]) put(knuckle, slab(0.034, 0.006, 0.002, reach), materials.paint, -side * 0.0115, y, -reach)
+    keep(knuckle, 'door_hinge_knuckle')
   }
   const strap = link('door_check_strap', HEIGHTS.check, 0.735, slab(0.006, 0.020, 0.0025, 1), materials.dark, -0.004)
   put(strap.frame, slab(0.026, 0.046, 0.006, 0.0028), materials.rubber)

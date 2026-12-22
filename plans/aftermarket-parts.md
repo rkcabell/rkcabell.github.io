@@ -1,6 +1,6 @@
 # Aftermarket parts: list and source links
 
-Switched on and off from the **Parts** button on Car.html (`assets/js/aftermarket.js`).
+Switched on and off in the **Parts** tab of the menu on Car.html (`assets/js/aftermarket.js`; tires in `assets/js/wheelkit.js`).
 Models: `assets/models/car/sculta/aftermarket_*.sculta`. Prices are as seen in December 2026.
 
 ## On the page
@@ -15,18 +15,15 @@ Models: `assets/models/car/sculta/aftermarket_*.sculta`. Prices are as seen in D
 | Bike rack: hitch | Curt C11435 (2017-2020 124 Spider) | $383.76 | [etrailer](https://www.etrailer.com/Trailer-Hitch/Fiat/124+Spider/2020/C11435.html?vehicleid=20206003598) | receiver projection, hidden ends |
 | Bike rack: carrier | Saris Bones Hitch 2-bike, 882 (universal) | $259.99 | [Rack Attack](https://rackattack.com/products/saris-bones-hitch-2-bike-rack-882) | 0.27 m arm spacing |
 | Carbon hard top | Factory roof of the 2018 Abarth 124 GT, 16 kg | not sold alone, as far as seen | [Designboom photos](https://www.designboom.com/technology/fiat-abarth-124-gt-geneva-motor-show-03-05-2018/) | crown and rear window outline, scaled from the side photo |
-
-## Not built yet
-
-| Part | Candidates | Link |
-|---|---|---|
-| Heat-blued exhaust | aFe MACH Force-Xp 49-36901, single exit, blue flame tip 49T25454-L07 | no product page saved yet |
-| | Three Hundred blued muffler tail pieces, one per stock tip (seen in image search on nengun.com; page not opened) | - |
-| | Quad exits: MagnaFlow 19349, RoadsterSport, Ragazzon | - |
-| Fender flares | Three Hundred wide body kit, 4 pieces, +35 mm a side, $1,799 | [Driven District](https://drivendistrict.com/products/three-hundred-abarth-124-spider-wide-body-fender-flare-kit) |
+| Exhaust tips | Three Hundred Muffler Tail Finisher Titanium Tail, THAB5305 | $432.86 (69,960 JPY) | [Nengun](https://www.nengun.com/three-hundred/muffler-tail-finisher-titanium-tail-for-abarth-124-spider) | 56 mm diameter, length, slash angle; sleeves over the stock tips, silencer stays stock |
+| Fender flares | Three Hundred wide body kit, 4 pieces, +35 mm a side | $1,799 | [Driven District](https://drivendistrict.com/products/three-hundred-abarth-124-spider-wide-body-fender-flare-kit) | outline scaled from the side photo, 5.5 mm edge |
+| Wheel spacers | Eibach Pro-Spacer 15 mm, S90-6-15-040, pair with longer studs; the car needs two pairs | $180 a pair | [SpringRates](https://www.springrates.com/products/eibach-pro-spacer-15mm-wheel-spacers-pair-silver-for-2017-2020-fiat-124-spider-rwd) | 129 mm diameter, 57 mm bore, centering ring, scaled from the photo |
+| Wider tires | Michelin Pilot Sport 4S 215/45ZR17, on the stock 17 x 7 wheels; stock size is 205/45R17 | about $238 each, from a search listing | [size and specs](https://tiresize.com/tires/Michelin/Pilot-Sport-4S-215-45R17.htm), [Michelin](https://www.michelinman.com/auto/tires/michelin-pilot-sport-4-s) | sidewall curve; tread layout scaled from a photo of the 255/35ZR19; 6 mm squash on the ground |
 
 ## Looked at, not used
 
 - Duraflex Rezza front lip 117213
 - Duraflex Noven wing 117215
 - [CR-style wing](https://drivendistrict.com/products/fiat-124-spider-cr-style-wing)
+- aFe MACH Force-Xp axle-back 49-36901 with blue flame tip 49T25454-L07: single exit, leaves the other side of the bumper empty
+- MagnaFlow 19349, RoadsterSport and Ragazzon quad exits: no blued tips seen

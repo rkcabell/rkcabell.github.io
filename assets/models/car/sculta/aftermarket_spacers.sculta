@@ -1,0 +1,19 @@
+# ==============================================================================
+# Aftermarket wheel spacer, one of four (placed by assets/js/wheelkit.js)
+# Follows the Eibach Pro-Spacer S90-6-15-040 for the 2017-2020 124 Spider: 15 mm, silver, hub-centric,
+# with longer studs. Thickness is the maker's. The 129 mm diameter, 57 mm bore and raised centering ring
+# are scaled from the product photo by the 100 mm bolt circle. The photo shows a many-hole spacer of the
+# same series; only the car's four holes are drawn.
+# Origin at the hub centre, +X outboard. The brake disc's face is at x 0.0123.
+# Coordinate system: Sculta Z-up, -Y = front, +X = driver/left
+# ==============================================================================
+def m_alu(g) = g | mat("spacer_alu", color=(0.80, 0.81, 0.83), metallic=0.9, roughness=0.35)
+
+wheel_spacer = m_alu(
+  revolve([
+    (0.0285, 0.0126), (0.0635, 0.0126), (0.0645, 0.0136), (0.0645, 0.0263), (0.0635, 0.0273),
+    (0.0355, 0.0273), (0.0345, 0.0283), (0.0338, 0.0345), (0.0328, 0.0353), (0.0285, 0.0353), (0.0285, 0.0126)
+  ], segs=96)
+  | cut(cyl(0.0068, 0.06, segs=28), at=[(0.05 * cos(45), 0.05 * sin(45), 0.02), (-0.05 * cos(45), 0.05 * sin(45), 0.02), (-0.05 * cos(45), -0.05 * sin(45), 0.02), (0.05 * cos(45), -0.05 * sin(45), 0.02)])
+  | rot(0, 90, 0)
+) | group("aftermarket/spacers")

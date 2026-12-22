@@ -17,7 +17,7 @@ const CONTROLS = [
 const MAGNET = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke-width="5" aria-hidden="true">
   <path stroke="#ef4444" d="M6 17v-6a6 6 0 0 1 12 0v6"/><path stroke="#e5e7eb" d="M6 17v4M18 17v4"/></svg>`
 
-export function setupMenu(scenery, { takePhoto, readouts }) {
+export function setupMenu(scenery, { takePhoto, readouts, signals }) {
   const byId = id => document.getElementById(id)
   const menu = byId('car-menu')
   if (!menu) return
@@ -127,6 +127,8 @@ export function setupMenu(scenery, { takePhoto, readouts }) {
       return { ...control, row, zone, readout: row.querySelector('.car-row-value') }
     })
 
+    const showSignals = setupSignals()
+
     let wasUp = false
     function update() {
       requestAnimationFrame(update)
@@ -139,6 +141,7 @@ export function setupMenu(scenery, { takePhoto, readouts }) {
         show()
       }
       if (byId('menu-panel-car').hidden) return
+      showSignals()
       const now = readouts()
       for (const { button, value, row, zone, readout } of items) {
         const source = byId(button)
@@ -155,6 +158,39 @@ export function setupMenu(scenery, { takePhoto, readouts }) {
       menu.style.setProperty('--lift', Math.min(1, Math.max(0, now.lift / LIFT_HEIGHT)).toFixed(3))
     }
     requestAnimationFrame(update)
+  }
+
+  // Left, hazard & right, on a line of their own above the lift. Each lights up with its lamps.
+  function setupSignals() {
+    const row = document.createElement('div')
+    row.className = 'car-row car-row--signals'
+    row.setAttribute('role', 'group')
+    row.setAttribute('aria-label', 'Turn signals')
+    row.innerHTML = '<span class="car-row-name">Signals</span>'
+    const buttons = [
+      ['left', 'Left turn signal', 'M10 5 3 12l7 7v-4h11V9H10z'],
+      ['hazard', 'Hazard lights', 'M12 4 22 20H2zM12 10 7 17h10z'],
+      ['right', 'Right turn signal', 'M14 5l7 7-7 7v-4H3V9h11z']
+    ].map(([mode, label, shape]) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.id = `btn-signal-${mode}`
+      button.className = 'car-signal'
+      button.title = label
+      button.setAttribute('aria-label', label)
+      button.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${shape}"/></svg>`
+      button.addEventListener('click', () => signals.press(mode))
+      row.append(button)
+      return { mode, button }
+    })
+    byId('car-rows').querySelector('.car-row--lift').before(row)
+    return () => {
+      for (const { mode, button } of buttons) {
+        const on = String(signals.mode() === mode)
+        if (button.getAttribute('aria-pressed') !== on) button.setAttribute('aria-pressed', on)
+        button.classList.toggle('is-lit', signals.lit(mode === 'right' ? 'right' : 'left') && (mode !== 'hazard' || on === 'true'))
+      }
+    }
   }
 
   const list = byId('car-scenes')

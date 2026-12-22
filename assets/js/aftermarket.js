@@ -2,8 +2,9 @@
 // Called by carmodel.js once scene.gltf is in the scene. The car is stock until a part is chosen.
 // Models: assets/models/car/sculta/aftermarket_*.sculta. Products & links: plans/aftermarket-parts.md
 import * as THREE from 'three'
+import { setupWheels } from './wheelkit.js'
 
-const GLB_VERSION = 5 // raise after rebuilding any aftermarket_*.glb
+const GLB_VERSION = 8 // raise after rebuilding any aftermarket_*.glb
 const LID_HOME = [0, 0.905, -1.210] // where trunkPivot sits with the lid shut; its parts are drawn in car space
 
 const VIEWS = {
@@ -14,6 +15,7 @@ const VIEWS = {
 }
 
 // slots: parts that share one cannot be fitted together. on: 'lid' rides on the trunk lid, 'car' does not.
+// link: one for each product named in follows.
 const PARTS = [
   {
     id: 'frontlip',
@@ -64,7 +66,10 @@ const PARTS = [
     id: 'bikerack',
     label: 'Bike Rack',
     follows: 'Curt C11435 hitch, Saris Bones 2',
-    link: 'https://www.etrailer.com/Trailer-Hitch/Fiat/124+Spider/2020/C11435.html?vehicleid=20206003598',
+    link: [
+      'https://www.etrailer.com/Trailer-Hitch/Fiat/124+Spider/2020/C11435.html?vehicleid=20206003598',
+      'https://rackattack.com/products/saris-bones-hitch-2-bike-rack-882'
+    ],
     slots: ['hitch'],
     on: 'car',
     view: 'rear'
@@ -86,6 +91,34 @@ const PARTS = [
     slots: ['tips'], // sleeves over the stock tips, so those stay
     on: 'car',
     view: 'tips'
+  },
+  {
+    id: 'flares',
+    label: 'Fender Flares',
+    follows: 'Three Hundred wide body kit',
+    link: 'https://drivendistrict.com/products/three-hundred-abarth-124-spider-wide-body-fender-flare-kit',
+    slots: ['fenders'],
+    on: 'car',
+    view: 'side'
+  },
+  {
+    id: 'spacers',
+    label: 'Wheel Spacers',
+    follows: 'Eibach Pro-Spacer 15 mm',
+    link: 'https://www.springrates.com/products/eibach-pro-spacer-15mm-wheel-spacers-pair-silver-for-2017-2020-fiat-124-spider-rwd',
+    slots: ['hubs'],
+    on: 'wheels', // see wheelkit.js
+    view: 'side'
+  },
+  {
+    id: 'tires',
+    label: 'Wider Tires',
+    follows: 'Michelin Pilot Sport 4S 215/45',
+    link: 'https://tiresize.com/tires/Michelin/Pilot-Sport-4S-215-45R17.htm',
+    slots: ['tires'],
+    on: 'wheels',
+    drawn: true, // made in wheelkit.js, so there is no model to fetch
+    view: 'side'
   }
 ]
 
@@ -189,9 +222,8 @@ function createBluingTexture() {
 }
 
 export function setupAftermarket({
-  scene, camera, controls, // TEMP-DEV
   renderer, loader, carRoot, trunkPivot, startCameraGlide,
-  createCarbonTrimMaterial, assignBoxUVs, rubyEnvMap
+  createBodyPaintMaterial, createCarbonTrimMaterial, assignBoxUVs, rubyEnvMap
 }) {
   const pressed = id => document.getElementById(id)?.getAttribute('aria-pressed') === 'true'
   const carbon = createCarbonTrimMaterial()
@@ -215,7 +247,9 @@ export function setupAftermarket({
     depthWrite: false
   })
   const blued = new THREE.MeshStandardMaterial({ map: createBluingTexture(), roughness: 0.17, metalness: 1, envMap: rubyEnvMap, envMapIntensity: 1.5 })
+  const paint = createBodyPaintMaterial()
   const finishes = {
+    body_paint: mesh => { mesh.material = paint },
     tip_bore: metal(0x0c0c0d, 0.85, 0.2, 0.3),
     // u runs forward from the slash-cut end, whatever the height of the point
     blued_titanium: mesh => {
@@ -231,6 +265,7 @@ export function setupAftermarket({
       mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
       mesh.material = blued
     },
+    spacer_alu: metal(0xc9ccd1, 0.32, 0.9, 1),
     powder_black: metal(0x141416, 0.55, 0.25, 0.7),
     bolt_steel: metal(0xb9bcc1, 0.3, 0.85, 1),
     polished_steel: metal(0xe8eaee, 0.09, 1, 1.15),
@@ -250,9 +285,11 @@ export function setupAftermarket({
     }
   }
 
+  const wheels = setupWheels({ carRoot, renderer })
+
   // Each model is fetched the first time its part is switched on
   function load(part) {
-    part.loading ??= loader.loadAsync(`glb/aftermarket_${part.id}.glb?v=${GLB_VERSION}`).then(({ scene: root }) => {
+    part.loading ??= (part.drawn ? Promise.resolve({ scene: new THREE.Group() }) : loader.loadAsync(`glb/aftermarket_${part.id}.glb?v=${GLB_VERSION}`)).then(({ scene: root }) => {
       root.name = `aftermarket_${part.id}`
       root.traverse(child => {
         if (!child.isMesh) return
@@ -260,7 +297,9 @@ export function setupAftermarket({
         child.castShadow = !child.userData.clear
         child.receiveShadow = true
       })
-      if (part.on === 'lid') {
+      if (part.on === 'wheels') {
+        part.fit = on => wheels[part.id](on, root)
+      } else if (part.on === 'lid') {
         root.position.fromArray(LID_HOME).negate()
         trunkPivot.add(root)
       } else {
@@ -301,6 +340,7 @@ export function setupAftermarket({
   function show(part) {
     const ready = Boolean(part.root) && !part.waiting
     if (part.root) part.root.visible = part.fitted && ready
+    part.fit?.(part.fitted && ready)
     part.button.setAttribute('aria-pressed', String(part.fitted))
     part.button.setAttribute('aria-busy', String(part.fitted && !ready))
   }
@@ -333,15 +373,19 @@ export function setupAftermarket({
         // Turn to the part, unless the visitor is in a view of its own
         if (part.fitted && !pressed('btn-underside') && !pressed('btn-driver-seat')) startCameraGlide(...VIEWS[part.view], 780)
       })
-      const link = document.createElement('a')
-      link.className = 'car-parts-link'
-      link.href = part.link
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      link.textContent = '\u2197'
-      link.title = `See the ${part.follows}`
-      link.setAttribute('aria-label', link.title)
-      row.append(part.button, link)
+      row.append(part.button)
+      const products = part.follows.split(', ')
+      for (const [i, href] of [part.link].flat().entries()) {
+        const link = document.createElement('a')
+        link.className = 'car-parts-link'
+        link.href = href
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.textContent = '\u2197'
+        link.title = `See the ${products[i]}`
+        link.setAttribute('aria-label', link.title)
+        row.append(link)
+      }
       panel.append(row)
       show(part)
     }
@@ -371,36 +415,5 @@ export function setupAftermarket({
     else bar.append(open)
   }
 
-  // TEMP-DEV start
-  if (location.hash === '#dev') {
-    const sheet = (views, cols = 2) => {
-      const c = document.getElementById('am-sheet') || document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'am-sheet' }))
-      c.style.cssText = 'position:fixed;inset:0;z-index:99999;width:100vw;height:100vh;background:#000'
-      c.width = innerWidth * 1.5
-      c.height = innerHeight * 1.5
-      const w = Math.floor(c.width / cols)
-      const h = Math.floor(c.height / Math.ceil(views.length / cols))
-      const size = renderer.getSize(new THREE.Vector2())
-      const ratio = renderer.getPixelRatio()
-      renderer.setPixelRatio(1)
-      renderer.setSize(w, h, false)
-      views.forEach(([p, t, f = 35], i) => {
-        const cam = new THREE.PerspectiveCamera(f, w / h, 0.02, 60)
-        cam.position.set(...p)
-        cam.lookAt(new THREE.Vector3(...t))
-        cam.updateMatrixWorld(true)
-        renderer.render(scene, cam)
-        c.getContext('2d').drawImage(renderer.domElement, (i % cols) * w, Math.floor(i / cols) * h)
-      })
-      renderer.setPixelRatio(ratio)
-      renderer.setSize(size.x, size.y, false)
-    }
-    const fit = async (...ids) => {
-      for (const p of PARTS) setFitted(p, ids.includes(p.id))
-      while (PARTS.some(p => p.fitted && (!p.root || p.waiting))) await new Promise(resolve => setTimeout(resolve, 100))
-    }
-    window.am = { fit, THREE, scene, camera, controls, renderer, carRoot, trunkPivot, PARTS, sheet, setFitted: (id, on) => setFitted(PARTS.find(p => p.id === id), on) }
-  }
-  // TEMP-DEV end
   return { parts: PARTS, setFitted: (id, on) => setFitted(PARTS.find(p => p.id === id), on) }
 }

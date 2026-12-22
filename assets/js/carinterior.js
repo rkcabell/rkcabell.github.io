@@ -9,10 +9,15 @@
 //
 // Car coordinates: x = left/driver, y = up from ground, z = front.
 import * as THREE from 'three'
-import { buildDoorShell, poseLinks } from './doorshell.js'
+import { buildDoorShell, poseLinks, HINGE_AXIS } from './doorshell.js'
+import { pebbles, normalMap, roughnessMap, toCanvas, fromCanvas } from './cabintextures.js'
+import { smoothed } from './cabinshapes.js'
+import { buildSteeringWheel } from './steeringwheel.js'
+import { buildClimateKnobs, buildStartButton, buildCommanderGrip } from './cabincontrols.js'
+import { buildKickPlates } from './kickplates.js'
 
-const GLB_PARTS = ['dash', 'wheel', 'console', 'doors', 'jambs', 'storage']
-const GLB_VERSION = 13 // raise after rebuilding any interior_*.glb so browsers fetch it again
+const GLB_PARTS = ['dash', 'console', 'doors', 'jambs', 'storage']
+const GLB_VERSION = 18 // raise after rebuilding any interior_*.glb so browsers fetch it again
 
 // scene.gltf meshes that the modelled parts replace
 const REPLACED_MESHES = new Set([
@@ -67,36 +72,6 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     }
   }
 
-  // Pebbled hide: raised cells on a darker ground
-  function leatherGrain() {
-    const [canvas, ctx] = makeCanvas(256)
-    ctx.fillStyle = '#5a5a5a'
-    ctx.fillRect(0, 0, 256, 256)
-    scatter(ctx, 256, 1500, 8, (x, y, [a, b, c]) => {
-      const v = Math.round(120 + a * 90)
-      ctx.fillStyle = `rgba(${v},${v},${v},0.6)`
-      ctx.beginPath()
-      ctx.ellipse(x, y, 2 + b * 3, 1.6 + c * 2.2, a * Math.PI, 0, Math.PI * 2)
-      ctx.fill()
-    })
-    return canvas
-  }
-
-  // Moulded plastic: very fine even stipple
-  function plasticGrain() {
-    const [canvas, ctx] = makeCanvas(256)
-    ctx.fillStyle = '#808080'
-    ctx.fillRect(0, 0, 256, 256)
-    scatter(ctx, 256, 5000, 3, (x, y, [a, b]) => {
-      const v = Math.round(70 + a * 130)
-      ctx.fillStyle = `rgba(${v},${v},${v},0.5)`
-      ctx.beginPath()
-      ctx.arc(x, y, 0.8 + b * 1.2, 0, Math.PI * 2)
-      ctx.fill()
-    })
-    return canvas
-  }
-
   function fibres(count, base, length) {
     const [canvas, ctx] = makeCanvas(256)
     ctx.fillStyle = base
@@ -127,12 +102,15 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     return canvas
   }
 
-  const leatherCanvas = leatherGrain()
-  const plasticCanvas = plasticGrain()
+  // Grain as height fields: hide with creases, the dash's finer moulded grain & the fine stipple of hard plastic
+  const hide = pebbles({ cells: 34, crease: 0.45, uneven: 0.45, seed: 1 })
+  const moulded = pebbles({ cells: 46, crease: 0.55, uneven: 0.3, seed: 2 })
+  const stipple = pebbles({ cells: 84, crease: 0.8, uneven: 0.6, seed: 3 })
+  const leatherCanvas = toCanvas(hide)
   const carpetCanvas = fibres(9000, '#8a8a8a', 4)
   const suedeCanvas = fibres(7000, '#8c8c8c', 2)
   const weaveCanvas = weave()
-  const tiled = canvas => toTexture(canvas, { repeat: true })
+  const pile = fromCanvas(carpetCanvas)
   const tiledColor = canvas => toTexture(canvas, { repeat: true, srgb: true })
 
   // ==========================================================================
@@ -141,9 +119,10 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   const leather = new THREE.MeshPhysicalMaterial({
     name: 'cabin_leather',
     color: 0x1c1c1e,
-    roughness: 0.52,
-    bumpMap: tiled(leatherCanvas),
-    bumpScale: 0.6,
+    roughness: 0.58,
+    roughnessMap: roughnessMap(hide, { crease: 1, crown: 0.78, anisotropy }),
+    normalMap: normalMap(hide, { depth: 5, anisotropy }),
+    normalScale: new THREE.Vector2(0.55, 0.55),
     sheen: 0.25,
     sheenRoughness: 0.5,
     sheenColor: 0x6d7078,
@@ -154,9 +133,10 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   const soft = new THREE.MeshStandardMaterial({
     name: 'cabin_soft_plastic',
     color: 0x1d1d1f,
-    roughness: 0.74,
-    bumpMap: tiled(leatherCanvas),
-    bumpScale: 0.45,
+    roughness: 0.78,
+    roughnessMap: roughnessMap(moulded, { crease: 1, crown: 0.84, anisotropy }),
+    normalMap: normalMap(moulded, { depth: 5, anisotropy }),
+    normalScale: new THREE.Vector2(0.42, 0.42),
     envMap: rubyEnvMap,
     envMapIntensity: 0.35,
     side: THREE.DoubleSide
@@ -165,8 +145,8 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     name: 'cabin_plastic',
     color: 0x161617,
     roughness: 0.62,
-    bumpMap: tiled(plasticCanvas),
-    bumpScale: 0.3,
+    normalMap: normalMap(stipple, { depth: 2.5, anisotropy }),
+    normalScale: new THREE.Vector2(0.4, 0.4),
     envMap: rubyEnvMap,
     envMapIntensity: 0.35,
     side: THREE.DoubleSide
@@ -185,6 +165,8 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     color: 0x303236,
     metalness: 0.55,
     roughness: 0.42,
+    normalMap: normalMap(stipple, { depth: 2.5, anisotropy }),
+    normalScale: new THREE.Vector2(0.18, 0.18),
     envMap: rubyEnvMap,
     envMapIntensity: 0.55,
     side: THREE.DoubleSide
@@ -204,8 +186,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     name: 'cabin_carpet',
     color: 0x26262a,
     map: tiledColor(carpetCanvas),
-    bumpMap: tiled(carpetCanvas),
-    bumpScale: 1.2,
+    normalMap: normalMap(pile, { width: 256, depth: 5, anisotropy }),
     roughness: 1,
     side: THREE.DoubleSide
   })
@@ -213,16 +194,14 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     name: 'cabin_headliner',
     color: 0x1f1f21,
     roughness: 0.92,
-    bumpMap: tiled(plasticCanvas),
-    bumpScale: 0.4,
+    normalMap: normalMap(pile, { width: 256, depth: 2.5, anisotropy }), // felt
     side: THREE.DoubleSide
   })
   const belt = new THREE.MeshStandardMaterial({
     name: 'belt_webbing',
     color: 0x2b2b2e,
     map: tiledColor(weaveCanvas),
-    bumpMap: tiled(weaveCanvas),
-    bumpScale: 0.5,
+    normalMap: normalMap(fromCanvas(weaveCanvas), { width: 64, depth: 3, anisotropy }),
     roughness: 0.8,
     envMap: rubyEnvMap,
     envMapIntensity: 0.2,
@@ -352,10 +331,10 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     }
     fillAll(c, '#1d1d1f')
     fillAll(b, '#808080')
-    const hide = b.createPattern(leatherCanvas, 'repeat')
-    hide.setTransform(new DOMMatrix().scale(0.34))
+    const hidePattern = b.createPattern(leatherCanvas, 'repeat')
+    hidePattern.setTransform(new DOMMatrix().scale(0.185)) // 5 cm to a repeat, as on the leather
     b.globalAlpha = 0.4
-    fillAll(b, hide)
+    fillAll(b, hidePattern)
     b.globalAlpha = 1
     fillAll(r, 'rgb(0,135,0)')
 
@@ -435,8 +414,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     return new THREE.MeshPhysicalMaterial({
       name: 'seat_face',
       map: toTexture(colour, { srgb: true }),
-      bumpMap: toTexture(bump),
-      bumpScale: 1.6,
+      normalMap: normalMap(fromCanvas(bump), { width: area.w, height: area.h, depth: 3.5, anisotropy }),
       roughnessMap: toTexture(rough),
       roughness: 1,
       sheen: 0.3,
@@ -524,6 +502,11 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   const backUV = seatUV(BACK, 'y')
   const cushionUV = seatUV(CUSHION, 'z')
 
+  // The painted fronts are too coarse for a deep grain, so the shells round them get a shallow one to match
+  const seatLeather = leather.clone()
+  seatLeather.name = 'seat_leather'
+  seatLeather.normalScale.setScalar(0.3)
+
   function dressSeats(mesh) {
     const isBack = mesh.name.startsWith('interior_chair_part02')
     projectUVs(mesh, 0.05, (centroid, normal) => {
@@ -534,7 +517,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
       }
       return Math.abs(normal.y) > 0.5 && centroid.y > 0.30 ? { uv: cushionUV } : null
     })
-    mesh.material = [leather, isBack ? seatBackMat : seatCushionMat]
+    mesh.material = [seatLeather, isBack ? seatBackMat : seatCushionMat]
   }
   // Midway between the front and rear faces of the backrest at a given height
   function seatBackMidZ(y) {
@@ -585,7 +568,6 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   }
   const REPLACES = {
     dash: ['interior_display'],
-    wheel: ['interior_steering_wheel_part05'],
     console: ['interior_handle'],
     doors: [],
     jambs: [],
@@ -604,6 +586,9 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   jambPaint.emissive = jambPaint.color
   jambPaint.emissiveIntensity = 0.12
   jambPaint.side = THREE.DoubleSide
+  const dashCap = soft.clone()
+  dashCap.name = 'dash_end'
+  dashCap.side = THREE.DoubleSide
   const rubber = new THREE.MeshStandardMaterial({ name: 'door_rubber', color: 0x131314, roughness: 0.7, envMap: rubyEnvMap, envMapIntensity: 0.4, side: THREE.DoubleSide })
   const brass = new THREE.MeshStandardMaterial({ name: 'door_latch_claw', color: 0xa8956a, metalness: 0.7, roughness: 0.4, envMap: rubyEnvMap, envMapIntensity: 0.8 })
 
@@ -612,7 +597,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     int_leather: [leather, 0.05],
     int_plastic: [plastic, 0.05],
     int_gloss: [gloss, 0],
-    int_trim: [trim, 0],
+    int_trim: [trim, 0.05],
     int_silver: [silver, 0],
     int_chrome: [chrome, 0],
     int_red: [red, 0],
@@ -627,7 +612,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   const storage = setupStorage()
   setupPicking()
 
-  const dressers = { dash: dressDash, wheel: dressWheel, console: dressConsole, doors: dressDoors, jambs: dressJambs, storage: storage.dress }
+  const dressers = { dash: dressDash, console: dressConsole, doors: dressDoors, jambs: dressJambs, storage: storage.dress }
 
   for (const part of GLB_PARTS) {
     loader.load(
@@ -638,6 +623,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
         cabin.add(root)
         root.traverse(child => {
           if (!child.isMesh) return
+          child.geometry = smoothed(child.geometry, 0.5) // round parts come with one flat shade per side
           const entry = partMaterials[child.material.name]
           if (entry) {
             const [material, tile] = entry
@@ -916,45 +902,6 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     ctx.fillText('spider', W * 0.30 + numberWidth + H * 0.02, H * 0.85)
   }
 
-  function paintClimate(kind) {
-    return (ctx, S) => {
-      const m = S / 2
-      ctx.fillStyle = '#0c0c0d'
-      ctx.fillRect(0, 0, S, S)
-      ctx.lineCap = 'round'
-      const arc = (from, to, style, width) => {
-        ctx.strokeStyle = style
-        ctx.lineWidth = width
-        ctx.beginPath()
-        ctx.arc(m, m, S * 0.36, ((from - 90) * Math.PI) / 180, ((to - 90) * Math.PI) / 180)
-        ctx.stroke()
-      }
-      if (kind === 'temp') {
-        arc(-130, -8, '#2f7fd6', 12)
-        arc(8, 130, '#d5202c', 12)
-        dialText(ctx, 'A/C', m, S * 0.64, S * 0.10, '#e6e8eb', '600')
-        dialText(ctx, '72', m, S * 0.44, S * 0.16, '#e6e8eb', '600')
-      } else if (kind === 'fan') {
-        ctx.strokeStyle = '#e6e8eb'
-        for (let i = 0; i < 9; i++) tick(ctx, m, m, S * (0.36 - i * 0.008), S * 0.40, -100 + i * 25, 7)
-        dialText(ctx, 'AUTO', S * 0.30, S * 0.50, S * 0.075, '#e6e8eb', '600')
-        dialText(ctx, 'FAN', m, S * 0.66, S * 0.10, '#e6e8eb', '600')
-      } else {
-        ctx.fillStyle = '#e6e8eb'
-        for (let i = 0; i < 5; i++) {
-          const [x, y] = polar(m, m, S * 0.34, -80 + i * 45)
-          ctx.beginPath()
-          ctx.arc(x, y - 10, 9, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.fillRect(x - 7, y, 14, 24)
-        }
-        dialText(ctx, 'MODE', m, S * 0.62, S * 0.10, '#e6e8eb', '600')
-      }
-      ctx.strokeStyle = '#e07a1f'
-      tick(ctx, m, m, S * 0.43, S * 0.48, kind === 'temp' ? 0 : kind === 'fan' ? -100 : -80, 10)
-    }
-  }
-
   function roundedRect(w, h, r) {
     const shape = new THREE.Shape()
     shape.moveTo(-w / 2 + r, -h / 2)
@@ -970,6 +917,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   }
 
   function dressDash() {
+    trimDash(/^dash_pad/)
     const dial = (radius, paint) => printed(1, 1, paint, { geometry: new THREE.CircleGeometry(radius, 72), glow: 0.42, size: 1024 })
     facing(dial(0.0457, paintTach), 0.340, 0.866, 0.1700)
     facing(dial(0.0342, paintSpeedo), 0.250, 0.857, 0.1720)
@@ -991,14 +939,10 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     const pane = new THREE.ShapeGeometry(roundedRect(0.1845, 0.1065, 0.007), 8)
     facing(new THREE.Mesh(pane, screenGlass), 0, 0.905 + 0.0100 * Math.sin(lean), 0.166 - 0.0100 * Math.cos(lean), 8)
 
-    for (const [x, kind] of [[0.074, 'temp'], [0, 'fan'], [-0.074, 'mode']]) {
-      facing(printed(1, 1, paintClimate(kind), { geometry: new THREE.CircleGeometry(0.0255, 48) }), x, 0.702, 0.1332)
-    }
-    facing(printed(0.024, 0.024, (ctx, S) => {
-      dialText(ctx, 'ENGINE', S / 2, S * 0.30, S * 0.15, '#e6e8eb', '700')
-      dialText(ctx, 'START', S / 2, S * 0.50, S * 0.17, '#e6e8eb', '700')
-      dialText(ctx, 'STOP', S / 2, S * 0.70, S * 0.17, '#e6e8eb', '700')
-    }, { clear: true }), 0.150, 0.722, 0.1525)
+    const materials = { plastic, silver, gloss }
+    facing(buildClimateKnobs({ materials, printed }), 0, 0.702, 0.147)
+    // The pad slopes back below the button, so it stands on a housing with its top edge just proud of the leather
+    facing(buildStartButton({ materials, printed }), 0.150, 0.722, 0.1440)
     facing(printed(0.020, 0.016, (ctx, W, H) => {
       ctx.strokeStyle = '#d5202c'
       ctx.lineWidth = W * 0.06
@@ -1026,244 +970,74 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   }
 
   // ==========================================================================
-  // Steering wheel: Abarth shield, switch legends, red inner stitching
+  // Steering wheel (steeringwheel.js) and the Abarth shield
   // ==========================================================================
   const WHEEL = { x: 0.343, y: 0.792, z: 0.054, tilt: 16.7 }
-  // Wheel-face coordinates (right, up, towards the driver) to car coordinates
-  function onWheel(right, up, out) {
-    const t = THREE.MathUtils.degToRad(WHEEL.tilt)
-    return [
-      WHEEL.x - right,
-      WHEEL.y + up * Math.cos(t) + out * Math.sin(t),
-      WHEEL.z + up * Math.sin(t) - out * Math.cos(t)
-    ]
-  }
-
-  function normaliseUV(geo) {
-    geo.computeBoundingBox()
-    const { min, max } = geo.boundingBox
-    const pos = geo.attributes.position
-    const uv = new Float32Array(pos.count * 2)
-    for (let i = 0; i < pos.count; i++) {
-      uv[i * 2] = (pos.getX(i) - min.x) / (max.x - min.x)
-      uv[i * 2 + 1] = (pos.getY(i) - min.y) / (max.y - min.y)
-    }
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-    return geo
-  }
-
-  // Square with bulging sides, matching the chrome badge surround
-  function badgeShape(a, b, n) {
-    const points = []
-    for (let i = 0; i < 64; i++) {
-      const t = (i / 64) * Math.PI * 2
-      const c = Math.cos(t)
-      const k = Math.sin(t)
-      points.push(new THREE.Vector2(a * Math.sign(c) * Math.abs(c) ** (2 / n), b * Math.sign(k) * Math.abs(k) ** (2 / n)))
-    }
-    return new THREE.Shape(points)
-  }
-
-  // Abarth shield on dark mesh, as on the airbag cover
-  function paintBadge(ctx, W, H) {
-    ctx.fillStyle = '#8d9196'
-    ctx.fillRect(0, 0, W, H)
-    ctx.fillStyle = '#1b1c1e'
-    for (let row = 0; row < H / 9; row++) {
-      for (let col = 0; col < W / 9; col++) {
-        ctx.beginPath()
-        ctx.arc(col * 9 + (row % 2) * 4.5, row * 9, 3.9, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-    const shield = grow => {
+  // Abarth shield in the box x, y, w, h: silver edge, name on black over a thin Italian flag, scorpion on yellow and red
+  function paintShield(ctx, x, y, w, h) {
+    const X = f => x + w * f
+    const Y = f => y + h * f
+    const outline = grow => {
       ctx.beginPath()
-      ctx.moveTo(W * 0.14 - grow, H * 0.13 - grow)
-      ctx.quadraticCurveTo(W * 0.5, H * 0.08 - grow, W * 0.86 + grow, H * 0.13 - grow)
-      ctx.quadraticCurveTo(W * 0.88 + grow, H * 0.24, W * 0.83 + grow, H * 0.33)
-      ctx.lineTo(W * 0.83 + grow, H * 0.62)
-      ctx.quadraticCurveTo(W * 0.80 + grow, H * 0.82, W * 0.5, H * 0.93 + grow)
-      ctx.quadraticCurveTo(W * 0.20 - grow, H * 0.82, W * 0.17 - grow, H * 0.62)
-      ctx.lineTo(W * 0.17 - grow, H * 0.33)
-      ctx.quadraticCurveTo(W * 0.12 - grow, H * 0.24, W * 0.14 - grow, H * 0.13 - grow)
+      ctx.moveTo(X(0.03 - grow), Y(0.05 - grow))
+      ctx.quadraticCurveTo(X(0.5), Y(0.02 - grow), X(0.97 + grow), Y(0.05 - grow))
+      ctx.quadraticCurveTo(X(0.99 + grow), Y(0.18), X(0.93 + grow), Y(0.28))
+      ctx.lineTo(X(0.93 + grow), Y(0.62))
+      ctx.quadraticCurveTo(X(0.89 + grow), Y(0.86), X(0.5), Y(0.98 + grow))
+      ctx.quadraticCurveTo(X(0.11 - grow), Y(0.86), X(0.07 - grow), Y(0.62))
+      ctx.lineTo(X(0.07 - grow), Y(0.28))
+      ctx.quadraticCurveTo(X(0.01 - grow), Y(0.18), X(0.03 - grow), Y(0.05 - grow))
       ctx.closePath()
     }
-    shield(W * 0.014)
+    outline(0.018)
     ctx.fillStyle = '#dfe3e8'
     ctx.fill()
     ctx.save()
-    shield(0)
+    outline(0)
     ctx.clip()
     // Yellow above a rising diagonal, red below
     ctx.fillStyle = '#f0c417'
-    ctx.fillRect(0, 0, W, H)
+    ctx.fillRect(x, y, w, h)
     ctx.fillStyle = '#c3141f'
     ctx.beginPath()
-    ctx.moveTo(0, H * 0.70)
-    ctx.lineTo(W, H * 0.44)
-    ctx.lineTo(W, H)
-    ctx.lineTo(0, H)
+    ctx.moveTo(X(0), Y(0.74))
+    ctx.lineTo(X(1), Y(0.42))
+    ctx.lineTo(X(1), Y(1))
+    ctx.lineTo(X(0), Y(1))
     ctx.fill()
     ctx.fillStyle = '#0d0e10'
-    ctx.fillRect(0, 0, W, H * 0.315)
-    ctx.fillStyle = '#dfe3e8'
-    ctx.fillRect(0, H * 0.315, W, H * 0.014)
-    drawScorpion(ctx, W / 2, H * 0.61, H * 0.50, '#0c0d10')
+    ctx.fillRect(x, y, w, h * 0.245)
+    ;['#0a8a47', '#f1f2ee', '#c3141f'].forEach((colour, i) => {
+      ctx.fillStyle = colour
+      ctx.fillRect(X(i / 3), Y(0.245), w / 3 + 1, h * 0.028)
+    })
+    drawScorpion(ctx, X(0.5), Y(0.61), h * 0.60, '#0c0d10')
     ctx.restore()
-    dialText(ctx, 'ABARTH', W / 2, H * 0.225, W * 0.165, '#ffffff', '900')
+    dialText(ctx, 'ABARTH', X(0.5), Y(0.152), w * 0.215, '#ffffff', '900')
   }
 
-  const RIM = { radius: 0.1660, tube: 0.0185 }
-  // Extra thickness towards the hub where the thumbs rest, just above the side spokes
-  function thumbSwell(theta) {
-    const bump = centre => Math.exp(-(((theta - centre) / 0.20) ** 2))
-    return 0.0060 * (bump(0.50) + bump(Math.PI - 0.50))
+  // The shield on fine dark mesh, as on the airbag cover
+  function paintBadge(ctx, W, H) {
+    ctx.fillStyle = '#54575c'
+    ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = '#1d1e20'
+    const gap = W / 72
+    for (let row = 0; row < H / gap; row++) {
+      for (let col = 0; col < W / gap; col++) {
+        ctx.beginPath()
+        ctx.arc((col + (row % 2) / 2) * gap, row * gap, gap * 0.40, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    paintShield(ctx, W * 0.15, H * 0.10, W * 0.70, H * 0.83)
   }
 
-  // Smooth leather over the top, perforated leather round the grips and bottom
-  function dressRim(mesh) {
-    mesh.updateWorldMatrix(true, false)
-    const toCar = new THREE.Matrix4().multiplyMatrices(carInverse, mesh.matrixWorld)
-    const fromCar = toCar.clone().invert()
-    const cos = Math.cos(THREE.MathUtils.degToRad(WHEEL.tilt))
-    const sin = Math.sin(THREE.MathUtils.degToRad(WHEEL.tilt))
-    const toFace = p => {
-      const dy = p.y - WHEEL.y
-      const dz = p.z - WHEEL.z
-      return [WHEEL.x - p.x, dy * cos + dz * sin, dy * sin - dz * cos]
-    }
-    const pos = mesh.geometry.attributes.position
-    const p = new THREE.Vector3()
-    for (let i = 0; i < pos.count; i++) {
-      const [right, up, out] = toFace(p.fromBufferAttribute(pos, i).applyMatrix4(toCar))
-      const rho = Math.hypot(right, up)
-      if (rho >= RIM.radius) continue
-      const pushed = rho - thumbSwell(Math.atan2(up, right)) * ((RIM.radius - rho) / RIM.tube)
-      p.set(...onWheel((right * pushed) / rho, (up * pushed) / rho, out)).applyMatrix4(fromCar)
-      pos.setXYZ(i, p.x, p.y, p.z)
-    }
-
-    const near = (angle, reference) => angle - Math.PI * 2 * Math.round((angle - reference) / (Math.PI * 2))
-    const angles = v => {
-      const [right, up, out] = toFace(v)
-      return [Math.atan2(up, right), Math.atan2(out, RIM.radius - Math.hypot(right, up))]
-    }
-    projectUVs(mesh, 0.03, centroid => {
-      const [theta, around] = angles(centroid)
-      if (theta > 0.91 && theta < 2.32) return null
-      return {
-        uv: v => {
-          const [t, a] = angles(v)
-          return [(near(t, theta) * RIM.radius) / 0.02, (near(a, around) * RIM.tube) / 0.02]
-        }
-      }
-    })
-
-    const [holes, h] = makeCanvas(128)
-    h.fillStyle = '#ffffff'
-    h.fillRect(0, 0, 128, 128)
-    h.fillStyle = '#1a1a1a'
-    for (let row = 0; row < 8; row++) {
-      for (let col = 0; col < 4; col++) {
-        h.beginPath()
-        h.arc(col * 32 + (row % 2) * 16 + 8, row * 16 + 8, 3.4, 0, Math.PI * 2)
-        h.fill()
-      }
-    }
-    const smooth = leather.clone()
-    smooth.name = 'wheel_leather'
-    smooth.bumpScale = 0.22
-    smooth.roughness = 0.46
-    const perforated = smooth.clone()
-    perforated.name = 'wheel_leather_perforated'
-    perforated.map = tiledColor(holes)
-    perforated.bumpMap = tiled(holes)
-    perforated.bumpScale = 0.8
-    mesh.material = [smooth, perforated]
+  function addSteeringWheel() {
+    const materials = { leather, silver, plastic, gloss, thread: threadMaterial }
+    facing(buildSteeringWheel({ materials, printed, withScorpion, paintBadge, anisotropy }), WHEEL.x, WHEEL.y, WHEEL.z, WHEEL.tilt)
+    hideReplaced(['interior_steering_wheel_part05'])
   }
-
-  // Red cross-stitch round the inside of the rim, left out where the spokes meet it
-  function crossStitchRim() {
-    const thread = new THREE.BoxGeometry(0.0009, 0.0009, 0.0058)
-    const tuck = 0.55 // how far round the tube, from its innermost line towards the driver
-    const matrices = []
-    const steps = 150
-    const at = (theta, a) => {
-      const rho = RIM.radius - (RIM.tube + 0.0002 + thumbSwell(theta)) * Math.cos(a)
-      return new THREE.Vector3(...onWheel(Math.cos(theta) * rho, Math.sin(theta) * rho, (RIM.tube + 0.0002) * Math.sin(a)))
-    }
-    for (let i = 0; i < steps; i++) {
-      const theta = (i / steps) * Math.PI * 2
-      const deg = THREE.MathUtils.radToDeg(theta)
-      if (deg < 16 || deg > 352 || (deg > 164 && deg < 188) || (deg > 257 && deg < 283)) continue
-      for (const lean of [-1, 1]) {
-        const a = tuck + lean * 0.10
-        const start = at(theta - 0.014 , a + lean * 0.10)
-        const end = at(theta + 0.014, a - lean * 0.10)
-        const inward = new THREE.Vector3(...onWheel(0, 0, 0.06)).sub(at(theta, a)).normalize()
-        const m = new THREE.Matrix4().lookAt(end, start, inward)
-        m.setPosition(start.add(end).multiplyScalar(0.5))
-        matrices.push(m)
-      }
-    }
-    const mesh = new THREE.InstancedMesh(thread, threadMaterial, matrices.length)
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m))
-    mesh.name = 'interior_stitching'
-    cabin.add(mesh)
-  }
-
-  function dressWheel(root) {
-    root.traverse(child => {
-      if (!child.isMesh) return
-      const named = name => {
-        for (let o = child; o && o !== root; o = o.parent) if (o.name === name) return true
-        return false
-      }
-      if (named('wheel_rim')) dressRim(child)
-      if (named('wheel_hub')) {
-        child.material = leather.clone()
-        child.material.name = 'airbag_cover'
-        child.material.bumpScale = 0.6
-      }
-    })
-    crossStitchRim()
-
-    // Leather panel joins
-    const joint = new THREE.MeshStandardMaterial({ name: 'wheel_seam', color: 0x060606, roughness: 0.9 })
-    for (const deg of [52, 133, 233, 270, 312]) {
-      const a = THREE.MathUtils.degToRad(deg)
-      const centre = new THREE.Vector3(...onWheel(Math.cos(a) * RIM.radius, Math.sin(a) * RIM.radius, 0))
-      const radial = centre.clone().sub(new THREE.Vector3(...onWheel(0, 0, 0))).normalize()
-      const out = new THREE.Vector3(...onWheel(0, 0, 1)).sub(new THREE.Vector3(...onWheel(0, 0, 0))).normalize()
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(RIM.tube, 0.0005, 6, 48), joint)
-      ring.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(radial, out, new THREE.Vector3().crossVectors(radial, out)))
-      ring.position.copy(centre)
-      cabin.add(ring)
-    }
-
-    const badgeFace = normaliseUV(new THREE.ShapeGeometry(badgeShape(0.0270, 0.0282, 2.7), 4))
-    const badge = withScorpion(printed(0.0540, 0.0564, paintBadge, { geometry: badgeFace, glow: 0.12, coat: 1 }))
-    facing(badge, ...onWheel(0, 0, 0.0121), WHEEL.tilt)
-    facing(printed(0.022, 0.010, (ctx, W, H) => {
-      dialText(ctx, 'SRS', W / 2, H * 0.30, H * 0.46, '#050506', '800')
-      dialText(ctx, 'AIRBAG', W / 2, H * 0.74, H * 0.34, '#050506', '800')
-    }, { clear: true, glow: 0, size: 256 }), ...onWheel(0, -0.0560, 0.0056), WHEEL.tilt - 24)
-
-    // Switch legends; each entry is [text, right, up, size] in millimetres on the wheel face
-    const legends = (mirror, rows) => printed(0.080, 0.046, (ctx, W, H) => {
-      for (const [text, right, up, size] of rows) {
-        dialText(ctx, text, W * (0.5 + (mirror * right - mirror * 106) / 80), H * (0.5 - (up - 13) / 46), (size * H) / 46, '#e6e8eb', '600')
-      }
-    }, { clear: true })
-    facing(legends(-1, [
-      ['▶▶|', 90.5, 24, 4], ['INFO', 90.5, 14, 4], ['|◀◀', 90.5, 4, 4],
-      ['+', 122, 19, 7], ['VOICE', 122, 10.5, 3.2], ['−', 122, 2, 7]
-    ]), ...onWheel(-0.106, 0.013, -0.0092), WHEEL.tilt)
-    facing(legends(1, [
-      ['ON', 90.5, 24, 4], ['CRUISE', 90.5, 14, 3.4], ['OFF/CAN', 90.5, 4, 3.6],
-      ['RES/+', 122, 17, 4], ['SET/−', 122, 4, 4]
-    ]), ...onWheel(0.106, 0.013, -0.0092), WHEEL.tilt)
-  }
+  addSteeringWheel()
 
   // ==========================================================================
   // Console: gear window, SPORT legend, red seams on boot, grip and armrest
@@ -1288,6 +1062,33 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     }, { clear: true, glow: 0.6, size: 256 }), 0.012 + 0.036, 0.5002, -0.062)
 
     onDeck(printed(0.026, 0.006, (ctx, W, H) => dialText(ctx, 'SPORT', W / 2, H / 2, H * 0.95, '#17181a', '800'), { clear: true, glow: 0, size: 256 }), 0.012, 0.5042, -0.1185)
+
+    // Ribbed grips and marked tops on the two commander knobs
+    const grip = { material: plastic.clone(), printed }
+    grip.material.name = 'commander_grip'
+    grip.material.normalMap = null
+    grip.material.roughness = 0.42
+    onDeck(buildCommanderGrip({ ...grip, radius: 0.0206, height: 0.0138, ribs: 48, paint: (ctx, S) => {
+      ctx.fillStyle = '#121214'
+      ctx.fillRect(0, 0, S, S)
+      ctx.fillStyle = '#c9ccd1'
+      for (let i = 0; i < 4; i++) {
+        ctx.save()
+        ctx.translate(S / 2, S / 2)
+        ctx.rotate((i * Math.PI) / 2)
+        ctx.beginPath()
+        ctx.moveTo(0, -S * 0.40)
+        ctx.lineTo(S * 0.045, -S * 0.33)
+        ctx.lineTo(-S * 0.045, -S * 0.33)
+        ctx.fill()
+        ctx.restore()
+      }
+    } }), 0.012, 0.5112, -0.186)
+    onDeck(buildCommanderGrip({ ...grip, radius: 0.0097, height: 0.0095, ribs: 26, paint: (ctx, S) => {
+      ctx.fillStyle = '#121214'
+      ctx.fillRect(0, 0, S, S)
+      dialText(ctx, 'VOL', S / 2, S / 2, S * 0.36, '#c9ccd1', '700')
+    } }), -0.012, 0.5112, -0.230)
 
     // Navigation card label, on the part that sticks out of the slot
     onDeck(printed(0.022, 0.009, (ctx, W, H) => {
@@ -1409,14 +1210,14 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     return d + 0.0012
   }
 
-  // Surface through a grid of [z, y] samples, lifted `raise` off the card
-  function cardSurface(side, rows, cols, sample, raise, material, tile) {
+  // Surface through a grid of [z, y] samples; `surfaceX(z, y)` gives its distance from the car's centre
+  function cardGeometry(side, rows, cols, sample, surfaceX) {
     const positions = []
     const index = []
     for (let r = 0; r <= rows; r++) {
       for (let c = 0; c <= cols; c++) {
         const [z, y] = sample(r / rows, c / cols)
-        positions.push(side * (panelX(z) - cardDepth(z, y) - raise), y, z)
+        positions.push(side * surfaceX(z, y), y, z)
         if (r === rows || c === cols) continue
         const a = r * (cols + 1) + c
         const b = a + 1
@@ -1429,6 +1230,11 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
     geo.setIndex(index)
     geo.computeVertexNormals()
+    return geo
+  }
+  // The same, lifted `raise` off the card
+  function cardSurface(side, rows, cols, sample, raise, material, tile) {
+    const geo = cardGeometry(side, rows, cols, sample, (z, y) => panelX(z) - cardDepth(z, y) - raise)
     const mesh = new THREE.Mesh(geo, material)
     mesh.name = 'interior_door_card'
     mesh.castShadow = true
@@ -1499,7 +1305,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     }
     cardSurface(side, 178, 254, across, 0, soft, 0.05)
     cardSurface(side, 40, 192, insideOval(ARMREST, 0.97), 0.0012, leather, 0.05)
-    cardSurface(side, 12, 96, insideOval(SWITCHES, 0.95), 0.0007, trim, 0)
+    cardSurface(side, 12, 96, insideOval(SWITCHES, 0.95), 0.0007, trim, 0.05)
     cardSurface(side, 14, 96, insideOval(RELEASE, 0.93), 0.0007, gloss, 0)
 
     // Seam round the armrest pad
@@ -1612,6 +1418,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
   // Opening doors
   // ==========================================================================
   // Cut a mesh along a car-space plane. Returns [part above `value` on `axis`, part below];
+  // `axis` may also be a function of the point, for a gently curved cut;
   // the original is taken out of the scene. An empty part comes back as null.
   function sliceMesh(mesh, axis, value) {
     mesh.updateWorldMatrix(true, false)
@@ -1628,7 +1435,10 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     const point = new THREE.Vector3()
     const pos = geo.attributes.position
     for (let i = 0; i < pos.count; i += 3) {
-      const d = [0, 1, 2].map(k => point.fromBufferAttribute(pos, i + k).applyMatrix4(toCar)[axis] - value)
+      const d = [0, 1, 2].map(k => {
+        point.fromBufferAttribute(pos, i + k).applyMatrix4(toCar)
+        return (typeof axis === 'function' ? axis(point) : point[axis]) - value
+      })
       const corners = [read(i), read(i + 1), read(i + 2)]
       for (const [part, sign] of [[out[0], 1], [out[1], -1]]) {
         const polygon = []
@@ -1683,7 +1493,7 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group()
       pivot.name = side > 0 ? 'door_pivot_left' : 'door_pivot_right'
-      pivot.position.set(side * 0.800, 0.55, 0.430)
+      pivot.position.set(side * HINGE_AXIS.x, 0.55, HINGE_AXIS.z)
       carRoot.add(pivot)
       pivot.updateMatrixWorld(true)
       state.pivots[side] = pivot
@@ -1780,41 +1590,83 @@ export function setupInterior({ carRoot, carExterior, loader, renderer, rubyEnvM
     }
   }
 
-  // The stock dash is open at both ends, which shows once a door is open. [z, y] follows its outline.
+  // Side of the dash: 3 mm inboard of the shut door card and shaped like it, so the two sit flush.
+  // Ahead of the card it steps out over the kick panel to meet the hinge pillar.
+  const DASH_GAP = 0.003
+  function dashSide(z, y) {
+    const card = panelX(z) - cardDepth(z, y) - DASH_GAP
+    return blend(card, 0.640 + 0.008 * step(0.470, 0.503, z), step(0.388, 0.396, z))
+  }
+  const LEDGE = 0.851 // the top of the dash runs on over the shut door, just clear of its seals
+  function trimDash(pattern) {
+    const meshes = []
+    carRoot.traverse(child => {
+      if (child.isMesh && pattern.test(child.name)) meshes.push(child)
+    })
+    for (const mesh of meshes) {
+      let [, rest] = sliceMesh(mesh, 'y', LEDGE)
+      // In thin bands where the side bends at the card's feature line, so the cut follows the bend
+      for (const floor of [0.740, 0.733, 0.726, 0.719, 0.712, 0.705, 0]) {
+        let band, outer
+        ;[band, rest] = sliceMesh(rest, 'y', floor)
+        for (const side of [-1, 1]) {
+          ;[outer, band] = sliceMesh(band, p => side * p.x - dashSide(p.z, p.y), -0.0004) // just under the cap
+          outer?.removeFromParent()
+        }
+      }
+    }
+  }
+
+  // Cutting the stock dash leaves it open at both ends, which shows once a door is open
+  const DASH_FRONT = [[0.6415, 0.503], [0.643, 0.4776], [0.6445, 0.4553], [0.6465, 0.4264], [0.6505, 0.3686], [0.6535, 0.3392], [0.6575, 0.295], [0.6615, 0.2698], [0.6655, 0.2489], [0.6685, 0.2385], [0.6705, 0.2285], [0.677, 0.2165], [0.693, 0.1975], [0.714, 0.1745], [0.725, 0.1635], [0.735, 0.1545], [0.754, 0.146], [0.772, 0.145], [0.787, 0.149], [0.794, 0.155], [0.797, 0.1605], [0.8165, 0.170], [0.836, 0.1815], [0.851, 0.1905]] // [y, z]
+  const DASH_TOP = [[0, 0.851], [0.362, 0.851], [0.385, 0.838], [0.503, 0.836]] // [z, y]
+  function along(points, v) {
+    let i = 1
+    while (i < points.length - 1 && points[i][0] < v) i++
+    const [v0, w0] = points[i - 1]
+    const [v1, w1] = points[i]
+    return blend(w0, w1, THREE.MathUtils.clamp((v - v0) / (v1 - v0), 0, 1))
+  }
   function capDashEnds() {
-    const outline = [
-      [0.230, 0.868], [0.225, 0.866], [0.215, 0.859], [0.202, 0.840], [0.190, 0.815], [0.180, 0.797], [0.177, 0.774], [0.180, 0.744],
-      [0.191, 0.727], [0.216, 0.702], [0.242, 0.680], [0.254, 0.669], [0.272, 0.664], [0.315, 0.658], [0.387, 0.651], [0.492, 0.644],
-      [0.503, 0.643], [0.503, 0.830], [0.420, 0.838], [0.350, 0.845], [0.304, 0.862], [0.267, 0.865]
-    ]
-    const shape = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(z, y)))
-    for (const side of [-1, 1]) {
-      const geo = new THREE.ShapeGeometry(shape)
-      geo.rotateY(-Math.PI / 2) // shape x runs along the car
-      geo.translate(side * 0.7025, 0, 0)
-      const cap = new THREE.Mesh(geo, soft)
+    trimDash(/^interior_torpedo/)
+    // The windscreen pillar trim now ends on the ledge
+    const trims = []
+    carExterior.traverse(child => {
+      if (child.isMesh && child.name.startsWith('interior_part01')) trims.push(child)
+    })
+    for (const mesh of trims) sliceMesh(mesh, 'y', LEDGE)[1]?.removeFromParent()
+
+    const flat = points => new THREE.ShapeGeometry(new THREE.Shape(points.map(p => new THREE.Vector2(...p))))
+    const add = geo => {
+      const cap = new THREE.Mesh(geo, dashCap)
       cap.name = 'dash_end_cap'
       cap.receiveShadow = true
       cabin.add(cap)
       projectUVs(cap, 0.05)
     }
+    for (const side of [-1, 1]) {
+      const wall = cardGeometry(side, 110, 120, (r, c) => {
+        const y = blend(DASH_FRONT[0][0], LEDGE, r)
+        // Half the columns lie ahead of the card, at the same z in every row so the step there comes out straight
+        const front = along(DASH_FRONT, y)
+        const z = Math.max(front, c < 0.5 ? blend(Math.min(front, 0.386), 0.386, c * 2) : blend(0.386, 0.503, c * 2 - 1))
+        return [z, Math.min(y, along(DASH_TOP, z))]
+      }, dashSide)
+      add(wall)
+      // Underside and end of the ledge
+      const inner = Array.from({ length: 25 }, (_, i) => blend(0.362, 0.189, i / 24)).map(z => [dashSide(z, LEDGE), z])
+      add(flat([[0.680, 0.200], [0.7025, 0.209], [0.7025, 0.290], [0.680, 0.312], [0.660, 0.332], [0.642, 0.350], ...inner].map(([x, z]) => [side * x, z])).rotateX(Math.PI / 2).translate(0, LEDGE, 0))
+      add(flat([[0.2085, 0.851], [0.298, 0.851], [0.267, 0.862], [0.230, 0.868], [0.225, 0.866], [0.215, 0.859]]).rotateY(-Math.PI / 2).translate(side * 0.7025, 0, 0))
+      // Shelf under the cowl, out to the fender
+      add(flat([[0.640, 0.405], [0.745, 0.405], [0.745, 0.503], [0.640, 0.503]].map(([x, z]) => [side * x, z])).rotateX(Math.PI / 2).translate(0, 0.8305, 0))
+    }
   }
 
   function dressJambs(root) {
     capDashEnds()
-    const slope = THREE.MathUtils.degToRad(9.5) // the sill falls away outwards
-    for (const side of [-1, 1]) {
-      const plate = printed(0.150, 0.026, (ctx, W, H) => dialText(ctx, 'ABARTH', W / 2, H / 2, H * 0.72, '#17181a', '900'), { clear: true, glow: 0 })
-      plate.quaternion.setFromRotationMatrix(
-        new THREE.Matrix4().makeBasis(
-          new THREE.Vector3(0, 0, -side),
-          new THREE.Vector3(-side * Math.cos(slope), Math.sin(slope), 0),
-          new THREE.Vector3(side * Math.sin(slope), Math.cos(slope), 0)
-        )
-      )
-      plate.position.set(side * 0.7383, 0.2944, -0.120)
-      cabin.add(plate)
-    }
+    const sill = root.getObjectByName('jamb_sill')
+    sill.updateWorldMatrix(true, false)
+    cabin.add(buildKickPlates({ sill, toWorld: carRoot.matrixWorld, printed, withScorpion, paintShield, envMap: rubyEnvMap, anisotropy }))
   }
 
   // ==========================================================================

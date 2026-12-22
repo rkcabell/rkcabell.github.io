@@ -94,6 +94,9 @@ export function createSettings({ scene, camera, renderer, groundMesh, floorRing,
     // For the Scenery tab (carmenu.js)
     settings: Object.entries(settings).map(([name, { label }]) => ({ name, label })),
     current: () => current,
+    // For carredraw.js: whether the place is never still, & a word that drawing starts again after a rest
+    moves: () => current === 'sunrise' && !reducedMotion,
+    rested: () => { watch.last = 0 },
     use(name) {
       use(name)
       if (watch.step) {

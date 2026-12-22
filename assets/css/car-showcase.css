@@ -498,6 +498,42 @@
   background: #ffffff;
 }
 
+.car-row--signals {
+  gap: 0.3rem;
+  cursor: default;
+}
+
+.car-signal {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 4px;
+  background: none;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.car-signal:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.car-signal[aria-pressed="true"] {
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.car-signal.is-lit {
+  color: #fbbf24;
+}
+
+.car-signal:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 1px;
+}
+
 /* The bar along the bottom fills as the car goes up */
 .car-row--lift {
   flex-basis: 42px;
