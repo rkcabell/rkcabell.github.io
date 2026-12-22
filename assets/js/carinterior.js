@@ -17,7 +17,7 @@ import { buildClimateKnobs, buildStartButton, buildCommanderGrip } from './cabin
 import { buildKickPlates } from './kickplates.js'
 
 const GLB_PARTS = ['dash', 'console', 'doors', 'jambs', 'storage']
-const GLB_VERSION = 18 // raise after rebuilding any interior_*.glb so browsers fetch it again
+const GLB_VERSION = 19 // raise after rebuilding any interior_*.glb so browsers fetch it again
 
 // scene.gltf meshes that the modelled parts replace
 const REPLACED_MESHES = new Set([
